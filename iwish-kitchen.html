@@ -147,12 +147,15 @@ dialog{border-radius:20px;box-shadow:0 30px 60px -20px #000a}
 .totals div{background:var(--g2);border-radius:12px}.totals b{color:var(--g)}
 .note{border-left-color:var(--lime);border-radius:10px;background:var(--lime2);color:var(--ink)}
 .empty{border-color:var(--lime);background:var(--lime2);border-radius:18px}
-.boxpic{margin:-18px -18px 12px;padding:16px 26px 8px;background:radial-gradient(90% 120% at 25% 0%,#ffffffb0,transparent 60%),linear-gradient(160deg,var(--lime2),var(--g2))}
+.boxpic{margin:-18px -18px 12px;background:#efe5d4}
 .boxpic svg,.boxbig svg{display:block;width:100%;height:auto}
-.pc>:first-child{stroke:rgba(0,0,0,.3);stroke-width:.045;paint-order:stroke}
+.boxpic img,.boxbig img{display:block;width:100%;aspect-ratio:420/352;object-fit:cover}
+.nb{display:inline-grid;place-items:center;width:19px;height:19px;border-radius:50%;background:#fff;border:2px solid var(--g);color:var(--g);font:700 11px/1 "IBM Plex Sans Thai",sans-serif;font-style:normal;margin-right:4px;vertical-align:1px}
+.pkl{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:4px 12px;font-size:13px}
+.up{display:inline-flex;align-items:center;gap:6px;background:var(--g2);color:var(--g);border-radius:12px;padding:8px 14px;font-weight:500;cursor:pointer;min-height:40px}
 .menu.good::after{top:12px;right:12px;z-index:1}
 .dpic{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:18px;align-items:center;margin-bottom:14px}
-.boxbig{padding:14px;border-radius:16px;background:radial-gradient(90% 120% at 25% 0%,#ffffffb0,transparent 60%),linear-gradient(160deg,var(--lime2),var(--g2))}
+.boxbig{border-radius:16px;overflow:hidden;background:#efe5d4}
 .pk{display:grid;grid-template-columns:1fr auto;gap:0 10px;padding:8px 0;border-bottom:1px dashed var(--line)}
 .pk .small{grid-column:1/-1}.pkw{font-weight:700;color:var(--g);white-space:nowrap}
 .pk.tot{border-bottom:0}
@@ -276,7 +279,7 @@ footer img{width:28px;height:28px;border-radius:8px;vertical-align:middle;margin
   </div>
   <div class="totals" id="dTot"></div>
 </div><div class="db">
-  <div class="dpic"><div class="boxbig" id="dPic"></div><div><h3 style="margin-top:0">ตักใส่กล่องอย่างไร</h3><div id="dPack"></div><p class="small mute">ภาพจำลอง ไม่ใช่รูปจริง · น้ำหนักสุกเป็นประมาณการ ชั่งจริงตอนทดลองสูตรแล้วปรับ</p></div></div>
+  <div class="dpic"><div><div class="boxbig" id="dPic"></div><div class="row" id="dPhotoBar" style="margin-top:8px"></div></div><div><h3 style="margin-top:0">ตักใส่กล่องอย่างไร</h3><div id="dPack"></div><p class="small mute" id="dPicNote"></p></div></div>
   <div class="scroll"><table class="stack" id="dTbl"></table></div>
   <div class="row" style="margin:10px 0"><select id="dAddSel"></select><button class="b2" id="dAdd">+ เพิ่มวัตถุดิบ</button></div>
   <div id="dAll" class="small"></div>
@@ -399,6 +402,12 @@ try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
 if(!S||!S.ings)S=blank();
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 const $=s=>document.querySelector(s);
+// รูปจริงของเมนู (ผูกกับชื่อเมนู) เก็บแยก key เพื่อไม่ให้ข้อมูลหลักใหญ่
+const PKEY='iwh-photos-v1';let PH={};try{PH=JSON.parse(localStorage.getItem(PKEY))||{}}catch(e){}
+const savePH=()=>{try{localStorage.setItem(PKEY,JSON.stringify(PH));return true}catch(e){toast('พื้นที่เก็บรูปเต็ม ลบรูปเก่าบางรูปก่อน');return false}};
+async function shrink(file){const url=URL.createObjectURL(file);try{const img=new Image();img.src=url;await img.decode();
+  const k=Math.min(1,840/Math.max(img.naturalWidth,img.naturalHeight)),c=document.createElement('canvas');c.width=Math.round(img.naturalWidth*k);c.height=Math.round(img.naturalHeight*k);
+  c.getContext('2d').drawImage(img,0,0,c.width,c.height);return c.toDataURL('image/jpeg',.74)}finally{URL.revokeObjectURL(url)}}
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const ING=id=>S.ings.find(i=>i.id===id);
 const fmt=(n,d=0)=>Number(n).toLocaleString('th-TH',{maximumFractionDigits:d,minimumFractionDigits:d});
@@ -491,44 +500,47 @@ const rngOf=s=>{let a=hash(s);return()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>
 // ตัวคูณน้ำหนักดิบ → สุก (ประมาณการ)
 const COOK={brown:2.6,rb:2.6,quinoa:2.7,soba:2.4,spag:2.3,bread:1,swpot:.9,pumpkin:.9,chk:.75,thigh:.75,pork:.75,beef:.7,dory:.8,salmon:.85,shrimp:.8,squid:.7,tofu:.95,egg:1,ewhite:.9,lettuce:1,tomato:1,cucum:1,avo:1,corn:1,edam:1};
 const cookW=(id,g)=>{const i=ING(id);return g*(COOK[id]??(i&&i.cat==='veg'?.85:1))};
-const LOOK={brown:{t:'grain',c:'#b48655',c2:'#e0bb8a'},rb:{t:'grain',c:'#4a2340',c2:'#7a4469'},quinoa:{t:'grain',c:'#e3d3a6',c2:'#b99d62'},
-soba:{t:'noodle',c:'#6f5640',c2:'#9a7d60'},spag:{t:'noodle',c:'#c98f3f',c2:'#eabf74'},swpot:{t:'cube',c:'#ee8a3a',c2:'#ffc285'},pumpkin:{t:'cube',c:'#f0a23c',c2:'#ffd08a'},bread:{t:'bread',c:'#e6c896',c2:'#8a5a2b'},
-chk:{t:'slice',c:'#f0d6ab',c2:'#9b5f2c'},thigh:{t:'slice',c:'#d99c5e',c2:'#6e3a18'},pork:{t:'slice',c:'#e7b796',c2:'#8a5232'},beef:{t:'slice',c:'#7f3d2b',c2:'#3f1a10'},
-dory:{t:'fillet',c:'#f7f0e3',c2:'#d9c8a8'},salmon:{t:'fillet',c:'#f2875c',c2:'#ffe0cf'},shrimp:{t:'shrimp',c:'#f4875f',c2:'#ffd0b6'},squid:{t:'ring',c:'#f7efe6',c2:'#d9c2a8'},
-tofu:{t:'cube',c:'#f3e2ad',c2:'#fff6d6'},egg:{t:'egg',c:'#fffaf0',c2:'#f5b72a'},ewhite:{t:'omelet',c:'#fff1bd',c2:'#f1d374'},
-broc:{t:'floret',c:'#2f7a34',c2:'#63b04f'},carrot:{t:'round',c:'#f08a24',c2:'#ffbf70'},cabb:{t:'strip',c:'#d3eaa9',c2:'#eef7dc'},kale:{t:'leaf',c:'#2f6e3a',c2:'#5d9e5a'},
-lbean:{t:'stick',c:'#4f9a3a',c2:'#7cc163'},bcorn:{t:'stick',c:'#f2d35a',c2:'#fff0a6'},mush:{t:'mush',c:'#c2ae93',c2:'#8f7a60'},bell:{t:'strip',c:'#e2412d',c2:'#f5c22b'},
-mglory:{t:'stick',c:'#3f8a35',c2:'#86c766'},tomato:{t:'wedge',c:'#e0412d',c2:'#ffb39b'},cucum:{t:'round',c:'#d7edb4',c2:'#3f7a2e'},lettuce:{t:'leaf',c:'#8cc85a',c2:'#c3e69a'},
-onion:{t:'ringthin',c:'#f3e6f0',c2:'#b77aa8'},edam:{t:'dot',c:'#7cb342',c2:'#b5dc7c'},avo:{t:'crescent',c:'#c3d877',c2:'#4d7a2a'},corn:{t:'dot',c:'#f6c933',c2:'#fff0a0'}};
-const DEF_LOOK={protein:{t:'slice',c:'#d8b08a',c2:'#8a5a32'},carb:{t:'grain',c:'#c9a77a',c2:'#ecd2a8'},veg:{t:'leaf',c:'#5e9e48',c2:'#9fd07a'},sauce:{t:'dot',c:'#a0522d',c2:'#c77b4f'}};
+// สไตล์ภาพ: flat illustration ถาดไม้ + กล่องเทาเข้ม + เงายาว (แสดงเมื่อเมนูยังไม่มีรูปจริง)
+const shade=(h,a)=>{const n=parseInt(h.slice(1),16),f=v=>Math.round(a<0?v*(1+a):v+(255-v)*a);return '#'+[n>>16,n>>8&255,n&255].map(v=>f(v).toString(16).padStart(2,'0')).join('')};
+const LOOK={brown:{t:'grain',c:'#c99c64'},rb:{t:'grain',c:'#5e2d50'},quinoa:{t:'grain',c:'#e9d7a5'},
+soba:{t:'noodle',c:'#7d634c'},spag:{t:'noodle',c:'#e6b562'},swpot:{t:'cube',c:'#f28c3c'},pumpkin:{t:'cube',c:'#f6aa3c'},bread:{t:'bread',c:'#ecc98f',c2:'#a66a32'},
+chk:{t:'slice',c:'#f5d8a2',c2:'#b9702f'},thigh:{t:'slice',c:'#de9c58',c2:'#7c3e16'},pork:{t:'slice',c:'#ecbb96',c2:'#985631'},beef:{t:'slice',c:'#8f4832',c2:'#4a1b0e'},
+dory:{t:'fillet',c:'#f9f2e3',c2:'#e2cda6'},salmon:{t:'fillet',c:'#f8935f',c2:'#ffeadb'},shrimp:{t:'shrimp',c:'#f7875b',c2:'#ffd4ba'},squid:{t:'ring',c:'#f9f0e5',c2:'#dcc3a6'},
+tofu:{t:'cube',c:'#f5e2a9'},egg:{t:'egg',c:'#fffaf0',c2:'#f6b62a'},ewhite:{t:'omelet',c:'#ffe68c',c2:'#efc546'},
+broc:{t:'floret',c:'#47a047',c2:'#2c6e2e'},carrot:{t:'round',c:'#f8982f',c2:'#de7219'},cabb:{t:'strip',c:'#dbefb3',c2:'#bcdc8a'},kale:{t:'leaf',c:'#2f7d3d',c2:'#6cb366'},
+lbean:{t:'stick',c:'#56a63f'},bcorn:{t:'stick',c:'#f4d45e'},mush:{t:'mush',c:'#cdb796',c2:'#8f7a60'},bell:{t:'strip',c:'#e6462f',c2:'#f7c52d'},
+mglory:{t:'stick',c:'#40933a'},tomato:{t:'cherry',c:'#e9442f'},cucum:{t:'cucum',c:'#3f8f36',c2:'#e4f4c8'},lettuce:{t:'leaf',c:'#5bb34b',c2:'#a2dc7e'},
+onion:{t:'ringthin',c:'#f5e6f0',c2:'#b97aa9'},edam:{t:'dot',c:'#7fc046'},avo:{t:'avo',c:'#d3e48e',c2:'#55862b'},corn:{t:'dot',c:'#f8cf3a'}};
+const DEF_LOOK={protein:{t:'slice',c:'#dcb48a',c2:'#8a5a32'},carb:{t:'grain',c:'#d0ad7f'},veg:{t:'leaf',c:'#5ea64a',c2:'#a2dc7e'},sauce:{t:'dot',c:'#a0522d'}};
 const lookOf=id=>LOOK[id]||DEF_LOOK[(ING(id)||{}).cat]||DEF_LOOK.veg;
-const SZ={slice:44,fillet:58,shrimp:30,ring:28,cube:24,egg:30,floret:42,round:24,strip:32,leaf:36,stick:34,mush:32,wedge:28,ringthin:28,dot:12,crescent:34,bread:56};
+const SZ={shrimp:36,ring:30,cube:30,floret:42,round:28,cucum:30,cherry:26,strip:36,leaf:42,stick:38,mush:32,ringthin:30,dot:12,avo:40,bread:62};
+const CUC_SEEDS=[0,1,2,3,4,5].map(k=>{const a=k*Math.PI/3;return `<ellipse cx="${(Math.cos(a)*.16).toFixed(2)}" cy="${(Math.sin(a)*.16).toFixed(2)}" rx=".06" ry=".035" transform="rotate(${k*60} ${(Math.cos(a)*.16).toFixed(2)} ${(Math.sin(a)*.16).toFixed(2)})" fill="#c4e19c"/>`}).join('');
 // ชิ้นอาหารวาดที่ขนาด 1 หน่วย แล้ว scale
 function piece(t,c,c2,r,glaze){
-  const gl=d=>glaze?`<path d="${d}" fill="${glaze}" opacity=".5"/>`:'';
+  const gl=d=>glaze?`<path d="${d}" fill="${glaze}" opacity=".45"/>`:'';
   switch(t){
-  case 'slice':return `<rect x="-.9" y="-.36" width="1.8" height=".72" rx=".3" fill="${c}"/>${gl('M-.6-.36h1.2a.3.3 0 0 1 .3.3v.12a.3.3 0 0 1-.3.3h-1.2a.3.3 0 0 1-.3-.3v-.12a.3.3 0 0 1 .3-.3z')}<path d="M-.5-.3l.22.6M-.05-.3l.22.6M.4-.3l.22.6" stroke="${c2}" stroke-width=".09" stroke-linecap="round" opacity=".55"/>`;
-  case 'fillet':return `<rect x="-.6" y="-.4" width="1.2" height=".8" rx=".3" fill="${c}"/>${gl('M-.3-.4h.6a.3.3 0 0 1 .3.3v.2a.3.3 0 0 1-.3.3h-.6a.3.3 0 0 1-.3-.3v-.2a.3.3 0 0 1 .3-.3z')}<path d="M-.35-.3q.15.3 0 .6M-.05-.3q.15.3 0 .6M.25-.3q.15.3 0 .6" stroke="${c2}" stroke-width=".05" fill="none"/>`;
-  case 'shrimp':return `<path d="M-.45-.1a.42.42 0 1 0 .5-.35" fill="none" stroke="${c}" stroke-width=".34" stroke-linecap="round"/><path d="M-.45-.1a.42.42 0 1 0 .5-.35" fill="none" stroke="${c2}" stroke-width=".07" stroke-dasharray=".1 .13"/>`;
-  case 'ring':return `<circle r=".38" fill="none" stroke="${c}" stroke-width=".2"/><circle r=".38" fill="none" stroke="${c2}" stroke-width=".04"/>`;
-  case 'cube':return `<rect x="-.5" y="-.5" width="1" height="1" rx=".18" fill="${c}"/>${gl('M-.32-.5h.64a.18.18 0 0 1 .18.18v.64a.18.18 0 0 1-.18.18h-.64a.18.18 0 0 1-.18-.18v-.64a.18.18 0 0 1 .18-.18z')}<rect x="-.34" y="-.38" width=".5" height=".18" rx=".09" fill="${c2}" opacity=".65"/>`;
-  case 'egg':return `<ellipse rx=".55" ry=".42" fill="${c}" stroke="#e6dcc4" stroke-width=".03"/><circle cx=".05" r=".25" fill="${c2}"/><circle cx="-.02" cy="-.07" r=".07" fill="#fff" opacity=".5"/>`;
-  case 'omelet':return `<path d="M-.6 0C-.6-.45.6-.45.6 0C.6.4-.6.4-.6 0Z" fill="${c}"/><circle cx="-.2" cy="-.05" r=".06" fill="${c2}"/><circle cx=".15" cy=".1" r=".05" fill="${c2}"/><circle cx=".3" cy="-.12" r=".04" fill="#5a8f3e"/><circle cx="-.35" cy=".12" r=".04" fill="#5a8f3e"/><circle cx=".02" cy="-.18" r=".035" fill="#c9503a"/>`;
-  case 'floret':return `<rect x="-.08" y="0" width=".16" height=".45" rx=".06" fill="#8fbf62"/><circle cx="-.22" cy="-.04" r=".22" fill="${c}"/><circle cx=".22" cy="-.04" r=".22" fill="${c}"/><circle cy="-.25" r=".22" fill="${c}"/><circle cx="-.06" cy=".1" r=".18" fill="${c}"/><circle cx="-.18" cy="-.12" r=".07" fill="${c2}"/><circle cx=".12" cy="-.28" r=".07" fill="${c2}"/><circle cx=".24" cy="-.06" r=".06" fill="${c2}"/>`;
-  case 'round':return `<circle r=".45" fill="${c}" stroke="${c2}" stroke-width=".08"/><circle r=".17" fill="${c2}" opacity=".45"/>`;
-  case 'strip':return `<rect x="-.7" y="-.1" width="1.4" height=".2" rx=".1" fill="${r<.5?c:c2}"/>`;
-  case 'leaf':return `<path d="M-.6 0Q0-.45.6 0Q0 .45-.6 0Z" fill="${c}"/><path d="M-.5 0H.5" stroke="${c2}" stroke-width=".05"/>`;
-  case 'stick':return `<line x1="-.65" x2=".65" stroke="${c}" stroke-width=".2" stroke-linecap="round"/><line x1="-.5" x2=".4" y1="-.04" y2="-.04" stroke="${c2}" stroke-width=".06" stroke-linecap="round"/>`;
-  case 'mush':return `<rect x="-.08" y=".05" width=".16" height=".32" rx=".05" fill="${c}"/><path d="M-.5.1Q-.45-.5 0-.5Q.45-.5.5.1Z" fill="${c}"/><path d="M-.25-.25L0 .08M.25-.25L0 .08M0-.4V.08" stroke="${c2}" stroke-width=".04"/>`;
-  case 'wedge':return `<path d="M-.5 0A.5.5 0 0 1 .5 0Z" fill="${c}"/><path d="M-.34 0A.34.3 0 0 1 .34 0Z" fill="${c2}" opacity=".75"/><circle cx="-.1" cy="-.1" r=".04" fill="#fff6c8"/><circle cx=".1" cy="-.12" r=".04" fill="#fff6c8"/>`;
-  case 'ringthin':return `<circle r=".42" fill="${c}" opacity=".35" stroke="${c2}" stroke-width=".06"/>`;
-  case 'dot':return `<circle r=".5" fill="${c}"/><circle cx="-.15" cy="-.15" r=".18" fill="${c2}" opacity=".8"/>`;
-  case 'crescent':return `<path d="M-.6 0Q0-.55.6 0Q0-.18-.6 0Z" fill="${c}" stroke="${c2}" stroke-width=".06"/>`;
-  case 'bread':return `<rect x="-.5" y="-.4" width="1" height=".8" rx=".15" fill="${c}" stroke="${c2}" stroke-width=".07"/><circle cx="-.2" cy="-.1" r=".03" fill="${c2}" opacity=".4"/><circle cx=".15" cy=".1" r=".03" fill="${c2}" opacity=".4"/>`;
+  case 'shrimp':return `<path d="M-.42-.05a.42.42 0 1 0 .46-.38" fill="none" stroke="${shade(c,-.18)}" stroke-width=".38" stroke-linecap="round"/><path d="M-.42-.05a.42.42 0 1 0 .46-.38" fill="none" stroke="${glaze?shade(c,-.3):c}" stroke-width=".27" stroke-linecap="round"/><path d="M-.32.14l.13-.09M-.06.31l.04-.14M.24.26l-.06-.12M.33-.02l-.13-.02" stroke="${c2}" stroke-width=".06" stroke-linecap="round"/><path d="M.04-.43l.22-.13l-.03.24z" fill="${shade(c,-.12)}"/>`;
+  case 'ring':return `<circle r=".38" fill="none" stroke="${shade(c2,-.1)}" stroke-width=".24"/><circle r=".38" fill="none" stroke="${c}" stroke-width=".16"/>`;
+  case 'cube':return `<rect x="-.5" y="-.5" width="1" height="1" rx=".16" fill="${shade(c,-.2)}"/><rect x="-.5" y="-.5" width=".9" height=".9" rx=".14" fill="${c}"/>${gl('M-.36-.5h.62a.14.14 0 0 1 .14.14v.62a.14.14 0 0 1-.14.14h-.62a.14.14 0 0 1-.14-.14v-.62a.14.14 0 0 1 .14-.14z')}<rect x="-.36" y="-.36" width=".4" height=".13" rx=".06" fill="#fff" opacity=".35"/>`;
+  case 'egg':return `<ellipse rx=".55" ry=".43" fill="#e9dfc6"/><ellipse rx=".51" ry=".39" cy="-.02" fill="${c}"/><circle cx=".04" cy="-.02" r=".24" fill="${c2}"/><circle cx="-.04" cy="-.09" r=".07" fill="#fff" opacity=".5"/>`;
+  case 'omelet':return `<path d="M-.6 0C-.6-.45.6-.45.6 0C.6.4-.6.4-.6 0Z" fill="${shade(c,-.12)}"/><path d="M-.55-.02C-.55-.4.55-.4.55-.02C.55.33-.55.33-.55-.02Z" fill="${c}"/><circle cx="-.2" cy="-.05" r=".05" fill="${c2}"/><circle cx=".15" cy=".1" r=".045" fill="${c2}"/><circle cx=".3" cy="-.12" r=".035" fill="${c2}"/>`;
+  case 'floret':return `<rect x="-.09" y=".05" width=".18" height=".46" rx=".07" fill="#a6d474"/><circle cx="-.2" cy="0" r=".25" fill="${c2}"/><circle cx=".2" cy="0" r=".25" fill="${c2}"/><circle cy="-.22" r=".25" fill="${c2}"/><circle cx="-.24" cy="-.05" r=".19" fill="${c}"/><circle cx=".16" cy="-.05" r=".19" fill="${c}"/><circle cx="-.03" cy="-.27" r=".19" fill="${c}"/><circle cx="-.08" cy="-.33" r=".06" fill="#fff" opacity=".25"/>`;
+  case 'round':return `<circle r=".47" fill="${c2}"/><circle r=".39" fill="${c}"/><circle r=".14" fill="${shade(c,.3)}"/>`;
+  case 'cucum':return `<circle r=".48" fill="${c}"/><circle r=".41" fill="${c2}"/><circle r=".27" fill="#d2ebae"/>${CUC_SEEDS}`;
+  case 'cherry':return `<circle r=".5" fill="${shade(c,-.18)}"/><circle cx="-.03" cy="-.03" r=".45" fill="${c}"/><ellipse cx="-.18" cy="-.2" rx=".13" ry=".08" fill="#fff" opacity=".55"/>`;
+  case 'strip':return `<rect x="-.7" y="-.11" width="1.4" height=".22" rx=".11" fill="${r<.5?c:c2}"/>`;
+  case 'leaf':return `<path d="M-.62 0Q0-.52.62 0Z" fill="${c}"/><path d="M-.62 0Q0 .52.62 0Z" fill="${shade(c,-.14)}"/><path d="M-.55 0H.5M-.15 0l.15-.18M.2 0l.12-.15M-.15 0l.15.18M.2 0l.12.15" stroke="${c2}" stroke-width=".045" fill="none"/>`;
+  case 'stick':return `<line x1="-.65" x2=".65" stroke="${shade(c,-.18)}" stroke-width=".25" stroke-linecap="round"/><line x1="-.63" x2=".63" y1="-.03" y2="-.03" stroke="${c}" stroke-width=".17" stroke-linecap="round"/>`;
+  case 'mush':return `<rect x="-.09" y=".02" width=".18" height=".36" rx=".06" fill="${shade(c,.2)}"/><path d="M-.52.1Q-.47-.52 0-.52Q.47-.52.52.1Z" fill="${c}"/><path d="M-.25-.25L0 .08M.25-.25L0 .08M0-.4V.08" stroke="${c2}" stroke-width=".04"/>`;
+  case 'ringthin':return `<circle r=".42" fill="${c}" opacity=".5" stroke="${c2}" stroke-width=".07"/>`;
+  case 'dot':return `<circle r=".5" fill="${shade(c,-.18)}"/><circle cx="-.06" cy="-.06" r=".4" fill="${c}"/>`;
+  case 'avo':return `<path d="M-.62.12Q0-.62.62.12Q0-.14-.62.12Z" fill="${c}"/><path d="M-.62.12Q0-.62.62.12" fill="none" stroke="${c2}" stroke-width=".09"/>`;
+  case 'bread':return `<rect x="-.5" y="-.42" width="1" height=".84" rx=".16" fill="${c2}"/><rect x="-.44" y="-.36" width=".88" height=".72" rx=".12" fill="${c}"/><rect x="-.34" y="-.27" width=".3" height=".08" rx=".04" fill="#fff" opacity=".3"/>`;
   }
   return `<circle r=".4" fill="${c}"/>`;
 }
 const P1=v=>Math.round(v*10)/10;
+const R=(x,y,w,h,rx,fill,ex='')=>`<rect x="${P1(x)}" y="${P1(y)}" width="${P1(Math.max(0,w))}" height="${P1(Math.max(0,h))}" rx="${P1(Math.max(0,rx))}" fill="${fill}"${ex}/>`;
 // แบ่งพื้นที่ตามน้ำหนักสุก
 function split(x,y,w,h,list){
   const tot=list.reduce((a,b)=>a+b[2],0)||1;let o=[],off=0;const hor=w>=h;
@@ -538,90 +550,130 @@ function split(x,y,w,h,list){
 }
 function fillArea(x,y,w,h,id,g,rng,glaze){
   const L=lookOf(id);let s='';
-  if(L.t==='grain'){
-    s+=`<rect x="${P1(x)}" y="${P1(y)}" width="${P1(w)}" height="${P1(h)}" fill="${L.c}"/>`;
-    const n=Math.min(220,Math.round(w*h/50));
-    for(let k=0;k<n;k++){const cx=P1(x+rng()*w),cy=P1(y+rng()*h),dk=rng()<.25;
-      s+=`<ellipse cx="${cx}" cy="${cy}" rx="3.8" ry="1.9" transform="rotate(${Math.round(rng()*180)} ${cx} ${cy})" fill="${dk?'#000':L.c2}" opacity="${dk?.12:(.55+rng()*.45).toFixed(2)}"/>`}
+  if(L.t==='grain'||L.t==='noodle'){ // กองข้าว/เส้น: ขอบเข้ม ตรงกลางสว่าง
+    const i=4,rx=Math.min(w,h)*.3,dk=shade(L.c,-.3);
+    s+=R(x+i,y+i,w-2*i,h-2*i,rx,dk);
+    const ix=x+i+7,iy=y+i+7,iw=w-2*i-14,ih=h-2*i-14;
+    s+=R(ix,iy,iw,ih,rx*.75,L.c);
+    if(L.t==='grain'){const n=Math.min(150,Math.round(iw*ih/70));
+      for(let k=0;k<n;k++){const cx=P1(ix+4+rng()*(iw-8)),cy=P1(iy+4+rng()*(ih-8)),d=rng()<.2;
+        s+=`<ellipse cx="${cx}" cy="${cy}" rx="3.3" ry="1.6" transform="rotate(${Math.round(rng()*180)} ${cx} ${cy})" fill="${d?dk:shade(L.c,.32)}" opacity="${d?.45:.9}"/>`}
+    }else{for(let yy=iy+5;yy<iy+ih-3;yy+=5.5){const a=2+rng()*3;let d=`M${P1(ix+3)} ${P1(yy)}`;
+        for(let xx=ix+3;xx<ix+iw-18;xx+=16)d+=`q8 ${P1((rng()<.5?-1:1)*a)} 16 0`;
+        s+=`<path d="${d}" fill="none" stroke="${rng()<.5?shade(L.c,.28):shade(L.c,-.12)}" stroke-width="2.6" stroke-linecap="round"/>`}}
+    return s+`<ellipse cx="${P1(ix+iw*.3)}" cy="${P1(iy+ih*.22)}" rx="${P1(iw*.18)}" ry="${P1(ih*.09)}" fill="#fff" opacity=".14"/>`;
+  }
+  if(L.t==='slice'){ // อกไก่/หมู/เนื้อ หั่นชิ้นเรียงซ้อนกัน มีรอยย่าง
+    const n=Math.max(3,Math.min(7,Math.round(g/22))),hor=w>=h*.9,A=hor?w:h,B=hor?h:w;
+    const step=(A-14)/(n+.35),len=step*1.35,cr=Math.min((B-14)*.86,len*2.8);
+    for(let k=0;k<n;k++){const m=(hor?x:y)+7+k*step+len/2,px=hor?m:x+w/2,py=hor?y+h/2:m,pw=hor?len:cr,ph=hor?cr:len,x0=px-pw/2,y0=py-ph/2,rr=Math.min(pw,ph)*.32;
+      s+=`<g transform="rotate(${(rng()*6-3).toFixed(1)} ${P1(px)} ${P1(py)})">`+R(x0+2.5,y0+3,pw,ph,rr,'#000',' opacity=".25"')+R(x0,y0,pw,ph,rr,shade(L.c,-.16))+R(x0,y0,pw-3,ph-3,rr,L.c)+(glaze?R(x0,y0,pw,ph,rr,glaze,' opacity=".45"'):'');
+      for(const j of [-.22,.18]){s+=hor?`<path d="M${P1(x0+3)} ${P1(py+j*ph-pw*.25)}L${P1(x0+pw-5)} ${P1(py+j*ph+pw*.25)}"`:`<path d="M${P1(px+j*pw-ph*.25)} ${P1(y0+3)}L${P1(px+j*pw+ph*.25)} ${P1(y0+ph-5)}"`;s+=` stroke="${L.c2}" stroke-width="3.2" stroke-linecap="round" opacity=".6"/>`}
+      s+=R(x0+4,y0+4,hor?3:pw*.45,hor?ph*.45:3,1.5,'#fff',' opacity=".35"')+'</g>'}
     return s;
   }
-  if(L.t==='noodle'){
-    s+=`<rect x="${P1(x)}" y="${P1(y)}" width="${P1(w)}" height="${P1(h)}" fill="${L.c}"/>`;
-    for(let yy=y-4;yy<y+h+6;yy+=4.5){const a=3+rng()*5,ph=rng()*20;
-      let d=`M${P1(x-10)} ${P1(yy)}`;for(let xx=x-10;xx<x+w+10;xx+=20)d+=`q10 ${P1((rng()<.5?-1:1)*a)} 20 0`;
-      s+=`<path d="${d}" fill="none" stroke="${rng()<.6?L.c2:L.c}" stroke-width="2.6" stroke-linecap="round" transform="translate(${P1(ph-10)} 0)"/>`}
+  if(L.t==='fillet'){ // ปลาเป็นชิ้นใหญ่ มีลายไขมัน
+    const n=Math.max(1,Math.min(3,Math.round(g/130))),hor=w>=h,A=hor?w:h,B=hor?h:w,step=(A-10)/n,fl=step-10,fc=Math.min(B-14,fl*.8);
+    for(let k=0;k<n;k++){const m=(hor?x:y)+5+k*step+step/2,px=hor?m:x+w/2,py=hor?y+h/2:m,pw=hor?fl:fc,ph=hor?fc:fl,x0=px-pw/2,y0=py-ph/2,rr=Math.min(pw,ph)*.24,cid='fl'+(++boxN);
+      s+=R(x0+3,y0+4,pw,ph,rr,'#000',' opacity=".28"')+`<clipPath id="${cid}">${R(x0,y0,pw,ph,rr,'#fff')}</clipPath><g clip-path="url(#${cid})">`+R(x0,y0,pw,ph,0,shade(L.c,-.14))+R(x0,y0,pw,ph*.84,rr,L.c);
+      if(glaze)s+=R(x0,y0,pw,ph,0,glaze,' opacity=".4"');
+      s+=R(x0+pw*.44,y0,pw*.1,ph*.84,0,shade(L.c,-.08));
+      for(let t=.08;t<1;t+=.16)s+=`<path d="M${P1(x0+pw*t+ph*.2)} ${P1(y0+2)}Q${P1(x0+pw*t)} ${P1(y0+ph*.45)} ${P1(x0+pw*t+ph*.06)} ${P1(y0+ph*.8)}" stroke="${L.c2}" stroke-width="2.6" fill="none" stroke-linecap="round" opacity=".85"/>`;
+      s+=R(x0,y0+ph*.84,pw,ph*.16,0,shade(L.c,.25),' opacity=".6"')+'</g>'}
     return s;
   }
-  if(L.t==='omelet'){const sz=Math.min(w*1.05,h*1.6);return s+`<g transform="translate(${P1(x+w/2)} ${P1(y+h/2)}) scale(${P1(sz)})">${piece('omelet',L.c,L.c2,0)}</g>`}
-  if(L.t==='egg'){const n=Math.max(1,Math.round(g/25)),sz=Math.min(34,w/Math.min(n,3)*0.95,h*.9);const per=Math.min(n,3),rows=Math.ceil(n/per);
-    for(let k=0;k<n;k++){const cx=x+(k%per+.5)*w/per,cy=y+(Math.floor(k/per)+.5)*h/rows;s+=`<g transform="translate(${P1(cx)} ${P1(cy)}) rotate(${Math.round(rng()*40-20)}) scale(${P1(sz)})">${piece('egg',L.c,L.c2,0)}</g>`}
+  if(L.t==='omelet'){return s+`<g transform="translate(${P1(x+w/2)} ${P1(y+h/2)}) scale(${P1((w-10)/1.2)} ${P1((h-10)/.8)})">${piece('omelet',L.c,L.c2,0)}</g>`}
+  if(L.t==='egg'){const n=Math.max(1,Math.round(g/25)),per=Math.min(n,3),rows=Math.ceil(n/per),sz=Math.min(40,w/per*.9,h/rows*1.15);
+    for(let k=0;k<n;k++){const cx=x+(k%per+.5)*w/per,cy=y+(Math.floor(k/per)+.5)*h/rows;s+=`<g transform="translate(${P1(cx)} ${P1(cy)}) rotate(${Math.round(rng()*30-15)}) scale(${P1(sz)})">${piece('egg',L.c,L.c2,0)}</g>`}
     return s}
-  const sz=SZ[L.t]||22,neat=['slice','fillet','bread','cube'].includes(L.t)&&ING(id)?.cat!=='veg';
-  const sx=neat?sz*(L.t==='slice'?1.45:L.t==='cube'?1:1.1):sz*.8,sy=neat?sz*(L.t==='slice'?.62:L.t==='cube'?1:.75):sz*.8;
-  const cols=Math.max(1,Math.ceil(w/sx)),rows=Math.max(1,Math.ceil(h/sy));
-  const pts=[];for(let j=0;j<rows;j++)for(let i=0;i<cols;i++)pts.push([x+(i+.5)*w/cols+(rng()-.5)*sx*.25,y+(j+.5)*h/rows+(rng()-.5)*sy*.25,neat?j*100+i:rng()]);
+  const sz=SZ[L.t]||24,neat=['cube','bread'].includes(L.t)&&ING(id)?.cat!=='veg';
+  const sp=neat?sz*1.06:sz*.74;
+  const cols=Math.max(1,Math.ceil(w/sp)),rows=Math.max(1,Math.ceil(h/sp));
+  const pts=[];for(let j=0;j<rows;j++)for(let i=0;i<cols;i++)pts.push([x+(i+.5)*w/cols+(rng()-.5)*sp*.3,y+(j+.5)*h/rows+(rng()-.5)*sp*.3,neat?j*100+i:rng()]);
   pts.sort((a,b)=>a[2]-b[2]);
-  const cls=['shrimp','ring','stick','ringthin'].includes(L.t)?'':' class="pc"';
-  for(const [cx,cy] of pts){const rot=neat?Math.round(rng()*24-12):Math.round(rng()*360);
-    s+=`<g${cls} transform="translate(${P1(cx)} ${P1(cy)}) rotate(${rot}) scale(${sz})">${piece(L.t,L.c,L.c2,rng(),glaze)}</g>`}
+  for(const [cx,cy] of pts){const rot=neat?Math.round(rng()*16-8):Math.round(rng()*360);
+    s+=`<g transform="translate(${P1(cx)} ${P1(cy)}) rotate(${rot}) scale(${sz})">${piece(L.t,L.c,L.c2,rng(),glaze)}</g>`}
   return s;
 }
 let boxN=0;
-function compartment(x,y,w,h,list,rng,o={}){
+const VEG_T=['leaf','floret','strip','stick','round','cucum','cherry','dot','mush','ringthin','avo'];
+function compartment(x,y,w,h,list,rng,o,marks){
   const id='bx'+(++boxN);
-  let s=`<clipPath id="${id}"><rect x="${P1(x)}" y="${P1(y)}" width="${P1(w)}" height="${P1(h)}" rx="12"/></clipPath><rect x="${P1(x)}" y="${P1(y)}" width="${P1(w)}" height="${P1(h)}" rx="12" fill="#2a2c28"/><g clip-path="url(#${id})">`;
-  // ชั้นรองพื้นสีของวัตถุดิบหลักในช่อง กันเห็นก้นกล่อง
+  let s=`<clipPath id="${id}">${R(x,y,w,h,10,'#fff')}</clipPath>${R(x,y,w,h,10,'#2a2e35')}<g clip-path="url(#${id})">${R(x,y,w,7,0,'#000',' opacity=".25"')}`;
   const main=[...list].sort((a,b)=>b[2]-a[2])[0];const ML=lookOf(main[0]);
-  if(!o.bed&&!['grain','noodle'].includes(ML.t))s+=`<rect x="${P1(x)}" y="${P1(y)}" width="${P1(w)}" height="${P1(h)}" fill="${ML.c}" opacity=".85"/><rect x="${P1(x)}" y="${P1(y)}" width="${P1(w)}" height="${P1(h)}" fill="#000" opacity=".1"/>`;
-  if(o.bed){s+=`<rect x="${P1(x)}" y="${P1(y)}" width="${P1(w)}" height="${P1(h)}" fill="${o.bed}"/>`;
-    for(let k=0;k<4;k++)s+=`<path d="M${P1(x+rng()*w)} ${P1(y+rng()*h)}q14 -8 28 0t28 0" stroke="#fff" stroke-width="3" opacity=".3" fill="none" stroke-linecap="round"/>`}
-  for(const a of split(x,y,w,h,list))s+=fillArea(a[0],a[1],a[2],a[3],a[4],a[5],rng,o.glaze);
-  if(o.basil)for(let k=0;k<4;k++)s+=`<g transform="translate(${P1(x+w*(.15+rng()*.7))} ${P1(y+h*(.15+rng()*.7))}) rotate(${Math.round(rng()*360)}) scale(13)">${piece('leaf','#2f7a34','#5fa24f',0)}</g>`;
-  if(o.sesame)for(let k=0;k<22;k++)s+=`<ellipse cx="${P1(x+rng()*w)}" cy="${P1(y+rng()*h)}" rx="1.8" ry="1" fill="#f7eed8"/>`;
-  if(o.garlic)for(let k=0;k<10;k++)s+=`<circle cx="${P1(x+rng()*w)}" cy="${P1(y+rng()*h)}" r="1.6" fill="#e6b95a"/>`;
-  if(o.lime)s+=`<g transform="translate(${P1(x+w-20)} ${P1(y+18)}) rotate(-30) scale(26)">${piece('wedge','#9ccc3a','#e9f7b5',0)}</g>`;
-  return s+`</g><rect x="${P1(x)}" y="${P1(y)}" width="${P1(w)}" height="${P1(h)}" rx="12" fill="none" stroke="#000" stroke-opacity=".45" stroke-width="2"/>`;
+  if(o.bed){s+=R(x+4,y+4,w-8,h-8,8,o.bed);
+    for(let k=0;k<4;k++)s+=`<path d="M${P1(x+10+rng()*(w-60))} ${P1(y+10+rng()*(h-20))}q14 -8 28 0t28 0" stroke="#fff" stroke-width="3" opacity=".3" fill="none" stroke-linecap="round"/>`}
+  else if(VEG_T.includes(ML.t))s+=R(x+4,y+4,w-8,h-8,8,shade(ML.c,-.38));
+  for(const a of split(x+4,y+4,w-8,h-8,list)){s+=fillArea(a[0],a[1],a[2],a[3],a[4],a[5],rng,o.glaze);marks.push([a[4],a[0]+a[2]/2,a[1]+a[3]/2])}
+  if(o.basil)for(let k=0;k<5;k++)s+=`<g transform="translate(${P1(x+w*(.12+rng()*.76))} ${P1(y+h*(.15+rng()*.7))}) rotate(${Math.round(rng()*360)}) scale(15)">${piece('leaf','#2f8a3a','#7cc26f',0)}</g>`;
+  if(o.sesame)for(let k=0;k<26;k++)s+=`<ellipse cx="${P1(x+8+rng()*(w-16))}" cy="${P1(y+8+rng()*(h-16))}" rx="2" ry="1.1" fill="#fbf3de"/>`;
+  if(o.garlic)for(let k=0;k<12;k++)s+=`<circle cx="${P1(x+8+rng()*(w-16))}" cy="${P1(y+8+rng()*(h-16))}" r="1.8" fill="#f0c766"/>`;
+  if(o.lime)s+=`<g transform="translate(${P1(x+w-22)} ${P1(y+20)}) rotate(-30) scale(28)"><path d="M-.5 0A.5.5 0 0 1 .5 0Z" fill="#7fb52e"/><path d="M-.42 0A.42.42 0 0 1 .42 0Z" fill="#d6ef8f"/><path d="M0 0L-.28-.28M0 0V-.38M0 0L.28-.28" stroke="#9cc94a" stroke-width=".05"/></g>`;
+  return s+'</g>';
 }
-function boxSVG(items,key,label){
+// ข้อมูลกล่อง: แยกช่อง + ลำดับเลขที่ใช้ในภาพและรายการ
+function boxParts(items){
   const by={carb:[],protein:[],veg:[],sauce:[]};
   for(const [id,g] of items){const i=ING(id);if(!i||!(g>0))continue;(by[i.cat]||by.veg).push([id,g,cookW(id,g)])}
-  const vol=a=>a.reduce((t,x)=>t+x[2],0);
-  const gs=ids=>items.filter(([i])=>ids.includes(i)).reduce((t,[,g])=>t+(+g||0),0);
-  const has=id=>gs([id])>0;
+  const gs=ids=>items.filter(([i])=>ids.includes(i)).reduce((t,[,g])=>t+(+g||0),0),has=id=>gs([id])>0;
+  let cup=null;
+  if(has('yog'))cup={c:'#f8f4ec',c2:'#e3d9c4',name:'น้ำสลัดโยเกิร์ต',ids:['yog']};
+  else if(has('fishs')&&has('csugar'))cup={c:'#8b3a1e',c2:'#b4552f',name:'น้ำจิ้มแจ่ว',ids:['fishs','csugar','lime'],chili:1};
+  else if(gs(['teri'])>=12&&!by.protein.length)cup={c:'#5a2a10',c2:'#7a3e14',name:'ซอสเทอริยากิ',ids:['teri']};
+  const order=[...by.carb,...by.protein,...by.veg].map(a=>a[0]),num={};order.forEach((id,k)=>num[id]=k+1);
+  if(cup)cup.n=order.length+1;
+  return {by,gs,has,cup,num};
+}
+const badge=(n,x,y)=>`<g transform="translate(${P1(x)} ${P1(y)})"><circle cy="1.8" r="12.5" fill="#000" opacity=".3"/><circle r="12" fill="#fff" stroke="#1d4a2f" stroke-width="2.2"/><text y="4.8" text-anchor="middle" font-size="14" font-weight="700" fill="#1d4a2f" font-family="'IBM Plex Sans Thai',system-ui,sans-serif">${n}</text></g>`;
+function boxSVG(items,key,label){
+  const B=boxParts(items),{by,gs,has,cup,num}=B;
+  const vol=a=>a.reduce((t,x)=>t+x[2],0),cl=(v,a,b)=>Math.min(b,Math.max(a,v));
   const rng=rngOf(key);
   const glaze=gs(['teri','oyster','soy','honey'])>=8?'#7a3e14':null;
-  const pOpt={glaze,basil:has('basil'),sesame:has('sesame'),garlic:gs(['garlic'])>=5&&!has('basil'),bed:has('curry')?'#93a94c':null};
-  const vOpt={lime:gs(['lime'])>=8};
-  const parts=[['carb',by.carb],['protein',by.protein],['veg',by.veg]].filter(p=>p[1].length);
-  const X=18,Y=18,W=364,H=224,G=8,cl=(v,a,b)=>Math.min(b,Math.max(a,v));
-  const opt=k=>k==='protein'?pOpt:k==='veg'?vOpt:{};
-  let s='',sid='sh'+(++boxN);
-  if(parts.length===3){const tot=parts.reduce((t,p)=>t+vol(p[1]),0);const lw=(W-G)*cl(vol(parts[0][1])/tot,.36,.54);
-    const rv=vol(parts[1][1])+vol(parts[2][1]);const th=(H-G)*cl(vol(parts[1][1])/rv,.38,.62);
-    s+=compartment(X,Y,lw,H,parts[0][1],rng,opt(parts[0][0]));
-    s+=compartment(X+lw+G,Y,W-lw-G,th,parts[1][1],rng,opt(parts[1][0]));
-    s+=compartment(X+lw+G,Y+th+G,W-lw-G,H-th-G,parts[2][1],rng,opt(parts[2][0]));
-  }else if(parts.length===2){const lw=(W-G)*cl(vol(parts[0][1])/(vol(parts[0][1])+vol(parts[1][1])),.38,.62);
-    s+=compartment(X,Y,lw,H,parts[0][1],rng,opt(parts[0][0]));s+=compartment(X+lw+G,Y,W-lw-G,H,parts[1][1],rng,opt(parts[1][0]));
-  }else if(parts.length===1)s+=compartment(X,Y,W,H,parts[0][1],rng,opt(parts[0][0]));
-  // ถ้วยน้ำจิ้ม/ซอส
-  let cup=null;if(has('yog'))cup=['#f6f2e8','#e9e1cf'];else if(has('fishs')&&has('csugar'))cup=['#8b3a1e','#b4552f'];else if(gs(['teri'])>=12&&!by.protein.length)cup=['#5a2a10','#7a3e14'];
-  if(cup){const cx=X+W-28,cy=Y+H-28;s+=`<circle cx="${cx}" cy="${cy+3}" r="27" fill="#000" opacity=".35"/><circle cx="${cx}" cy="${cy}" r="27" fill="#ecebe6"/><circle cx="${cx}" cy="${cy}" r="21" fill="${cup[0]}"/><path d="M${cx-12} ${cy-8}q8-8 18-4" stroke="${cup[1]}" stroke-width="3" fill="none" stroke-linecap="round"/>`;
-    if(cup[0]==='#8b3a1e')for(let k=0;k<8;k++)s+=`<circle cx="${P1(cx-12+rng()*24)}" cy="${P1(cy-12+rng()*24)}" r="1.4" fill="#e4572e"/>`}
-  return `<svg viewBox="0 0 400 268" role="img" aria-label="ภาพจำลองการจัดกล่อง ${esc(label||'')}"><defs><linearGradient id="${sid}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".16"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>
-  <ellipse cx="200" cy="257" rx="186" ry="9" fill="#000" opacity=".22"/><rect x="6" y="6" width="388" height="248" rx="24" fill="#1b1d1a"/><rect x="7" y="7" width="386" height="246" rx="23" fill="none" stroke="#45493f" stroke-width="2"/>
-  ${s}<rect x="6" y="6" width="388" height="248" rx="24" fill="url(#${sid})" pointer-events="none"/></svg>`;
+  const pOpt={glaze,basil:has('basil'),sesame:has('sesame'),garlic:gs(['garlic'])>=5&&!has('basil'),bed:has('curry')?'#9aae52':null};
+  const vOpt={lime:gs(['lime'])>=8&&!(cup&&cup.chili)};
+  const X=46,Y=44,W=274,H=244,G=10,comps=[];
+  const top=[...(by.veg.length?[[by.veg,vOpt]]:[]),...(by.carb.length?[[by.carb,{}]]:[])];
+  const row=(x,y,w,h)=>{if(top.length===1)comps.push([x,y,w,h,...top[0]]);
+    else if(top.length===2){const lw=(w-G)*cl(vol(top[0][0])/(vol(top[0][0])+vol(top[1][0])),.4,.6);
+      comps.push([x,y,lw,h,...top[0]],[x+lw+G,y,w-lw-G,h,...top[1]])}};
+  if(by.protein.length&&top.length){const tv=top.reduce((t,p)=>t+vol(p[0]),0),th=(H-G)*cl(tv/(tv+vol(by.protein)),.42,.6);
+    row(X,Y,W,th);comps.push([X,Y+th+G,W,H-th-G,by.protein,pOpt])}
+  else if(by.protein.length)comps.push([X,Y,W,H,by.protein,pOpt]);
+  else row(X,Y,W,H);
+  const marks=[];let s='';
+  for(const c of comps)s+=compartment(c[0],c[1],c[2],c[3],c[4],rng,c[5],marks);
+  if(cup&&comps.length){const l=comps[comps.length-1],cx=l[0]+l[2]-30,cy=l[1]+l[3]-30;
+    s+=`<circle cx="${cx+2}" cy="${cy+4}" r="26" fill="#000" opacity=".35"/><circle cx="${cx}" cy="${cy}" r="26" fill="#eeece6"/><circle cx="${cx}" cy="${cy}" r="20" fill="${cup.c}"/><path d="M${cx-11} ${cy-7}q8-8 18-4" stroke="${cup.c2}" stroke-width="3" fill="none" stroke-linecap="round"/>`;
+    if(cup.chili)for(let k=0;k<8;k++)s+=`<circle cx="${P1(cx-11+rng()*22)}" cy="${P1(cy-11+rng()*22)}" r="1.5" fill="#e4572e"/>`;
+    marks.push([null,cx,cy,cup.n])}
+  for(const [id,x,y,n] of marks)s+=badge(n||num[id],x,y);
+  let grain='';for(let k=0;k<9;k++){const yy=24+k*34+rng()*10;grain+=`<path d="M24 ${P1(yy)}q80 ${P1((rng()-.5)*10)} 160 0t160 0" stroke="#d7ad6d" stroke-width="1.6" fill="none" opacity=".7"/>`}
+  return `<svg viewBox="0 0 420 352" role="img" aria-label="ภาพจำลองการจัดกล่อง ${esc(label||'')}">
+  <rect width="420" height="352" fill="#efe5d4"/>
+  <path d="M350 14L770 434L436 738L16 318Z" fill="#8a6a42" opacity=".13"/><path d="M366 22L786 442V748L366 328Z M386 22L806 442V748L386 328Z" fill="#8a6a42" opacity=".1"/>
+  ${R(20,19,334,304,18,'#c99a5c')}${R(16,14,334,304,18,'#ebc890')}${grain}
+  ${R(37,36,298,268,16,'#22262c')}${R(34,32,298,268,16,'#3e444d')}${R(35,33,296,266,15,'none',' stroke="#5c636e" stroke-width="2"')}
+  ${s}
+  <path d="M364 22h9l-2 306h-5z" fill="#6e2f23"/><path d="M366 26h2.4l-.8 298h-1z" fill="#9b4b39"/>
+  <path d="M384 22h9l-2 306h-5z" fill="#6e2f23"/><path d="M386 26h2.4l-.8 298h-1z" fill="#9b4b39"/></svg>`;
 }
 function packList(items){
-  const g={carb:[],protein:[],veg:[],sauce:[]};
-  for(const [id,gr] of items){const i=ING(id);if(!i||!(gr>0))continue;(g[i.cat]||g.veg).push([i,gr])}
-  const names={carb:'ช่องข้าว/แป้ง',protein:'ช่องโปรตีน',veg:'ช่องผัก',sauce:'ซอส/เครื่องปรุง (ใส่ตอนปรุง)'};
+  const B=boxParts(items),names={carb:'ช่องข้าว/แป้ง',protein:'ช่องโปรตีน',veg:'ช่องผัก'};
   let tot=0;
-  const rows=Object.keys(names).filter(k=>g[k].length).map(k=>{
-    const sum=g[k].reduce((t,[i,gr])=>t+(k==='sauce'?gr:cookW(i.id,gr)),0);tot+=sum;
-    return `<div class="pk"><b>${names[k]}</b><span class="pkw">~${fmt(sum)} g</span><div class="small mute">${g[k].map(([i,gr])=>esc(i.short)+' '+(k==='sauce'?gr+' g':'~'+fmt(cookW(i.id,gr))+' g สุก')).join(' · ')}</div></div>`}).join('');
-  return rows+`<div class="pk tot"><b>น้ำหนักทั้งกล่องโดยประมาณ</b><span class="pkw">~${fmt(tot)} g</span></div>`;
+  const rows=Object.keys(names).filter(k=>B.by[k].length).map(k=>{
+    const sum=B.by[k].reduce((t,a)=>t+a[2],0);tot+=sum;
+    return `<div class="pk"><b>${names[k]}</b><span class="pkw">~${fmt(sum)} g</span><div class="pkl">${B.by[k].map(([id,,v])=>`<span><i class="nb">${B.num[id]}</i>${esc(ING(id).short)} ~${fmt(v)} g สุก</span>`).join('')}</div></div>`}).join('');
+  const sc=B.by.sauce.filter(a=>!(B.cup&&B.cup.ids.includes(a[0])));
+  const cupG=B.cup?B.by.sauce.filter(a=>B.cup.ids.includes(a[0])).reduce((t,a)=>t+a[1],0):0;
+  tot+=B.by.sauce.reduce((t,a)=>t+a[1],0);
+  return rows+(B.cup?`<div class="pk"><b><i class="nb">${B.cup.n}</i>ถ้วย${B.cup.name}</b><span class="pkw">~${fmt(cupG)} g</span><div class="small mute">${B.by.sauce.filter(a=>B.cup.ids.includes(a[0])).map(a=>esc(ING(a[0]).short)+' '+a[1]+' g').join(' · ')}</div></div>`:'')
+    +(sc.length?`<div class="pk"><b>ซอส/เครื่องปรุง</b><span class="pkw small">ใส่ตอนปรุง</span><div class="small mute">${sc.map(a=>esc(ING(a[0]).short)+' '+a[1]+' g').join(' · ')}</div></div>`:'')
+    +`<div class="pk tot"><b>น้ำหนักทั้งกล่องโดยประมาณ</b><span class="pkw">~${fmt(tot)} g</span></div>`;
 }
+function legend(items){const B=boxParts(items);
+  return items.map(([id,g])=>{const i=ING(id);if(!i)return null;const n=B.num[id]||(B.cup&&B.cup.ids.includes(id)&&g>0?B.cup.n:0);return [n||99,(n?`<i class="nb">${n}</i>`:'')+esc(i.short)+' '+g+'g']})
+    .filter(Boolean).sort((a,b)=>a[0]-b[0]).map(a=>a[1]).join(' · ')}
 
 // ---------- render: คิดเมนู ----------
 function renderChips(){
@@ -646,14 +698,14 @@ function renderResults(){
   $('#results').innerHTML=res.length?res.map((m,k)=>{
     const n=m.n,ok=inTarget(n);
     return `<div class="card menu ${ok?'good':''}">
-      <div class="boxpic">${boxSVG(m.items,m.id||m.name,m.name)}</div>
+      <div class="boxpic">${PH[m.name]?`<img src="${PH[m.name]}" alt="รูปจริง ${esc(m.name)}" loading="lazy">`:boxSVG(m.items,m.id||m.name,m.name)}</div>
       <div><span class="tag ${m.src==='ระบบจัดให้'?'gen':''}">${m.src}</span>${n.alg.size?`<span class="tag alg" title="สารก่อภูมิแพ้">แพ้: ${esc([...n.alg].join(', '))}</span>`:''}</div>
       <h4>${esc(m.name)}</h4>
       <div class="kcal">${fmt(n.kcal)} <small>kcal/กล่อง</small></div>
       ${macroBar(n)}
       <div class="mac"><span><b>P ${fmt(n.p,1)}</b> g</span><span><b>C ${fmt(n.c,1)}</b> g</span><span><b>F ${fmt(n.f,1)}</b> g</span></div>
       <div class="small ${ok?'ok':'warn'}">${ok?'✓ อยู่ในเป้า':'นอกเป้า'+(n.p<S.set.pMin?' · โปรตีนน้อย':n.p>S.set.pMax?' · โปรตีนเกิน':'')+(n.kcal<S.set.kMin?' · แคลต่ำ':n.kcal>S.set.kMax?' · แคลเกิน':'')} · ต้นทุนวัตถุดิบ ~${fmt(n.cost)} ฿</div>
-      <div class="ings">${m.items.map(([id,g])=>{const i=ING(id);return i?esc(i.short)+' '+g+'g':''}).join(' · ')}</div>
+      <div class="ings">${legend(m.items)}</div>
       <div class="row"><button class="b2" data-open="${k}">ดู/ปรับสูตร</button><button class="b" data-add="${k}">+ ใส่แผน</button></div>
     </div>`}).join(''):'<div class="empty">ไม่มีเมนูที่ตรงเงื่อนไข ลองเลือกวัตถุดิบอื่นหรือปิด “เฉพาะในเป้า”</div>';
 }
@@ -661,16 +713,24 @@ function renderResults(){
 // ---------- dialog ปรับสูตร ----------
 let D=null; // {name,items,ref:{type:'lib'|'saved'|'gen'|'plan',id}}
 function openDlg(m,ref){
-  D={name:m.name,items:m.items.map(x=>[...x]),ref};
+  D={name:m.name,name0:m.name,items:m.items.map(x=>[...x]),ref,sim:false};
   $('#dName').value=D.name;$('#dBoxes').value=ref.type==='plan'?(S.plan.find(p=>p.uid===ref.id)||{}).boxes||50:50;
   $('#dPlan').textContent=ref.type==='plan'?'อัปเดตในแผน':'ใส่แผนสัปดาห์';
   $('#dDel').style.display=(ref.type==='lib'||ref.type==='saved')?'':'none';
   $('#dAddSel').innerHTML=Object.keys(CAT).map(c=>`<optgroup label="${CAT[c]}">`+S.ings.filter(i=>i.cat===c).map(i=>`<option value="${esc(i.id)}">${esc(i.name)}</option>`).join('')+'</optgroup>').join('');
   renderDlg();$('#dlg').showModal();
 }
+function renderPic(){
+  const ph=PH[D.name],real=ph&&!D.sim;
+  $('#dPic').innerHTML=real?`<img src="${ph}" alt="รูปจริง ${esc(D.name)}">`:boxSVG(D.items,D.ref.id||D.name,D.name);
+  $('#dPhotoBar').innerHTML=`<label class="up">📷 ${ph?'เปลี่ยนรูปจริง':'อัปโหลดรูปจริง'}<input type="file" accept="image/*" id="dPhoto" hidden></label>`+
+    (ph?`<button class="b2" id="dSim">${D.sim?'ดูรูปจริง':'ดูภาพจำลอง'}</button><button class="x" id="dPhDel">ลบรูปจริง</button>`:'');
+  $('#dPicNote').textContent=real?'รูปจริงที่ร้านอัปโหลด · เลขในรายการดูตำแหน่งได้จากปุ่ม “ดูภาพจำลอง” · น้ำหนักสุกเป็นประมาณการ'
+    :'ภาพจำลองวาดตามวัตถุดิบในสูตร ไม่ใช่รูปจริง · เลขในภาพตรงกับเลขในรายการ · น้ำหนักสุกเป็นประมาณการ ชั่งจริงตอนทดลองสูตรแล้วปรับ';
+}
 function renderDlg(){
   const n=nutr(D.items),ok=inTarget(n);
-  $('#dPic').innerHTML=boxSVG(D.items,D.ref.id||D.name,D.name);$('#dPack').innerHTML=packList(D.items);
+  renderPic();$('#dPack').innerHTML=packList(D.items);
   $('#dTot').innerHTML=`<div><span class="small mute">พลังงาน</span><b class="${ok?'ok':'warn'}">${fmt(n.kcal)}</b><span class="small">kcal</span></div>
   <div><span class="small mute">โปรตีน</span><b>${fmt(n.p,1)}</b><span class="small">g</span></div>
   <div><span class="small mute">คาร์บ</span><b>${fmt(n.c,1)}</b><span class="small">g</span></div>
@@ -772,16 +832,23 @@ $('#newBlank').onclick=()=>openDlg({name:'เมนูใหม่',items:[['chk
 // dialog
 $('#dClose').onclick=()=>$('#dlg').close();
 $('#dName').oninput=e=>D.name=e.target.value;
+$('#dName').onchange=()=>renderPic();
+const keepPhoto=()=>{if(D.name!==D.name0&&PH[D.name0]&&!PH[D.name]){PH[D.name]=PH[D.name0];savePH()}};
+$('#dPhotoBar').onchange=async e=>{const f=e.target.files&&e.target.files[0];if(!f)return;
+  try{const old=PH[D.name];PH[D.name]=await shrink(f);if(!savePH()){if(old)PH[D.name]=old;else delete PH[D.name];return}
+    D.sim=false;renderPic();renderResults();toast('บันทึกรูปจริงแล้ว')}catch(_){toast('อ่านไฟล์รูปไม่ได้')}};
+$('#dPhotoBar').onclick=e=>{if(e.target.id==='dSim'){D.sim=!D.sim;renderPic()}
+  if(e.target.id==='dPhDel')twice(e.target,'กดอีกครั้งเพื่อลบรูป',()=>{delete PH[D.name];savePH();D.sim=false;renderPic();renderResults();toast('ลบรูปจริงแล้ว')})};
 $('#dTbl').oninput=e=>{const k=e.target.dataset.g;if(k==null)return;D.items[k][1]=Math.max(0,+e.target.value||0);
   const pos=e.target.selectionStart;renderDlg();const inp=$(`#dTbl [data-g="${k}"]`);inp.focus();try{inp.setSelectionRange(pos,pos)}catch(_){}};
 $('#dTbl').onclick=e=>{const r=e.target.closest('[data-rm]');if(r){D.items.splice(+r.dataset.rm,1);renderDlg()}};
 $('#dAdd').onclick=()=>{const id=$('#dAddSel').value;const i=ING(id);if(D.items.some(x=>x[0]===id))return toast('มีวัตถุดิบนี้แล้ว');
   D.items.push([id,i.cat==='protein'?100:i.cat==='carb'?45:i.cat==='veg'?50:5]);renderDlg()};
-$('#dPlan').onclick=()=>{const b=+$('#dBoxes').value||0;const items=D.items.filter(x=>x[1]>0);
+$('#dPlan').onclick=()=>{keepPhoto();const b=+$('#dBoxes').value||0;const items=D.items.filter(x=>x[1]>0);
   if(D.ref.type==='plan'){const p=S.plan.find(p=>p.uid===D.ref.id);Object.assign(p,{name:D.name,items,boxes:b});save();toast('อัปเดตแผนแล้ว')}
   else addPlan({name:D.name,items},b);
   $('#dlg').close();renderPlan()};
-$('#dSave').onclick=()=>{const items=D.items.filter(x=>x[1]>0);
+$('#dSave').onclick=()=>{keepPhoto();const items=D.items.filter(x=>x[1]>0);
   if(D.ref.type==='saved'){const r=S.recipes.find(r=>r.id===D.ref.id);Object.assign(r,{name:D.name,items})}
   else{if(D.ref.type==='lib')S.hidden.push(D.ref.id);S.recipes.push({id:'u'+uid(),name:D.name,items})}
   save();toast('บันทึกเมนูแล้ว (สถานะ DRAFT — รอตรวจต้นทุน/อนุมัติ)');$('#dlg').close();renderResults()};
@@ -823,9 +890,10 @@ $('#ingTbl').onchange=e=>{const t=e.target;
   save()};
 $('#ingTbl').onclick=e=>{const b=e.target.closest('[data-idel]');if(b)twice(b,'ยืนยันลบ',()=>{S.ings=S.ings.filter(i=>i.id!==b.dataset.idel);S.sel=S.sel.filter(x=>x!==b.dataset.idel);save();renderAll()})};
 $('#addIng').onclick=()=>{S.ings.push({id:'i'+uid(),name:'วัตถุดิบใหม่',short:'ใหม่',cat:'veg',kcal:0,p:0,c:0,f:0,price:0,loss:0,alg:'',unit:'กก.',gpu:1000,min:0,max:200});save();renderIngs();toast('เพิ่มแถวท้ายตารางแล้ว')};
-$('#exportAll').onclick=()=>download(`iwish-kitchen-backup-${today()}.json`,JSON.stringify(S,null,1),'application/json');
-$('#importAll').onchange=async e=>{try{const d=JSON.parse(await e.target.files[0].text());if(!d.ings)throw 0;S=d;save();renderAll();toast('นำเข้าข้อมูลแล้ว')}catch(_){toast('ไฟล์ไม่ถูกต้อง')}};
-$('#resetAll').onclick=e=>twice(e.target,'ลบข้อมูลทั้งหมด? กดอีกครั้ง',()=>{S=blank();save();renderAll();toast('รีเซ็ตแล้ว')});
+$('#exportAll').onclick=()=>download(`iwish-kitchen-backup-${today()}.json`,JSON.stringify({...S,photos:PH},null,1),'application/json');
+$('#importAll').onchange=async e=>{try{const d=JSON.parse(await e.target.files[0].text());if(!d.ings)throw 0;
+  if(d.photos){PH=d.photos;savePH()}delete d.photos;S=d;save();renderAll();toast('นำเข้าข้อมูลแล้ว')}catch(_){toast('ไฟล์ไม่ถูกต้อง')}};
+$('#resetAll').onclick=e=>twice(e.target,'ลบข้อมูลทั้งหมด? กดอีกครั้ง',()=>{S=blank();save();PH={};savePH();renderAll();toast('รีเซ็ตแล้ว')});
 
 renderAll();
 }
