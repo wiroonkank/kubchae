@@ -161,6 +161,14 @@ dialog{border-radius:20px;box-shadow:0 30px 60px -20px #000a}
 .ck{flex:none;width:22px;height:22px;margin-top:1px;border-radius:7px;border:2px solid var(--line);display:grid;place-items:center;color:#fff;font-weight:700;font-size:13px;background:var(--panel)}
 .pick.on .ck{background:var(--g);border-color:var(--g)}
 .catsum b{font-size:24px}
+header{position:relative}
+.cloudbtn{position:absolute;top:14px;right:16px;z-index:2;display:inline-flex;align-items:center;gap:7px;padding:6px 13px;border-radius:999px;border:1px solid #ffffff50;background:#00000026;color:#fff;font:inherit;font-size:13px;cursor:pointer;min-height:34px}
+.cloudbtn i{width:9px;height:9px;border-radius:50%;background:#c9c9c9;flex:none}
+.cloudbtn.synced i{background:#8fe36a}.cloudbtn.saving i,.cloudbtn.connecting i,.cloudbtn.login i{background:#f6c445}
+.cloudbtn.offline i,.cloudbtn.error i,.cloudbtn.denied i{background:#ff7a6b}
+#cdlg{max-width:520px}
+#cBody label{display:block;margin:10px 0}#cBody label input{width:100%;margin-top:4px}
+.cstat{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;margin:6px 0 14px}
 .up{display:inline-flex;align-items:center;gap:6px;background:var(--g2);color:var(--g);border-radius:12px;padding:8px 14px;font-weight:500;cursor:pointer;min-height:40px}
 .menu.good::after{top:12px;right:12px;z-index:1}
 .dpic{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:18px;align-items:center;margin-bottom:14px}
@@ -187,6 +195,7 @@ footer img{width:28px;height:28px;border-radius:8px;vertical-align:middle;margin
   </div>
   <h1>I wish health · ครัววางแผนเมนู</h1>
   <p>เลือกวัตถุดิบหลัก → ได้เมนูพร้อมแคล/มาโครต่อกล่อง → ใส่จำนวนกล่อง → ได้รายการซื้อของประจำสัปดาห์</p>
+  <button type="button" id="cloudBtn" class="cloudbtn local" aria-haspopup="dialog"><i></i>เก็บในเครื่องนี้</button>
   <nav id="nav">
     <button data-t="menu" class="on">1 · คิดเมนู</button>
     <button data-t="plan">2 · แผนสัปดาห์ &amp; ซื้อของ</button>
@@ -308,6 +317,7 @@ footer img{width:28px;height:28px;border-radius:8px;vertical-align:middle;margin
   </div>
   <p class="small mute">ปริมาณเป็นน้ำหนักดิบต่อกล่อง (ข้าวสาร 45 g ≈ ข้าวสุก ~130 g) · โภชนาการเป็นประมาณการ</p>
 </div></dialog>
+<dialog id="cdlg" aria-labelledby="cTitle"><div class="dh"><div class="row" style="justify-content:space-between"><h3 id="cTitle" style="margin:0">ฐานข้อมูลกลาง</h3><button class="x" id="cClose">ปิด ✕</button></div></div><div class="db" id="cBody"></div></dialog>
 <div id="toast"></div>
 
 <script>
@@ -434,15 +444,20 @@ let S;
 try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
 if(!S||!S.ings)S=blank();
 // เพิ่มวัตถุดิบตั้งต้นที่มาใหม่ (เช่น ผลไม้) ให้ข้อมูลเดิม โดยไม่คืนชีพรายการที่ร้านลบเอง
-(()=>{const NEW=['wmelon','papaya','pine','mango','guava','dragon','apple','orange','banana','grape','melon'];
+function migrate(){const NEW=['wmelon','papaya','pine','mango','guava','dragon','apple','orange','banana','grape','melon'];
+  for(const [k,v] of Object.entries(blank()))if(S[k]===undefined)S[k]=v;
   if(!S.seen)S.seen=DEF_INGS.map(i=>i.id).filter(id=>!NEW.includes(id));
   for(const d of DEF_INGS)if(!S.seen.includes(d.id)){S.seen.push(d.id);if(!S.ings.some(i=>i.id===d.id))S.ings.push(JSON.parse(JSON.stringify(d)))}
-  if(!S.set.defBoxes)S.set.defBoxes=50})();
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+  if(!S.set.defBoxes)S.set.defBoxes=50}
+migrate();
+// เก็บในเครื่องเสมอ (ใช้ได้แม้ออฟไลน์) และถ้าเชื่อมฐานข้อมูลกลางแล้ว ส่งขึ้นไปด้วย
+const localSave=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const save=()=>{localSave();cloudDirty()};
 const $=s=>document.querySelector(s);
 // รูปจริงของเมนู (ผูกกับชื่อเมนู) เก็บแยก key เพื่อไม่ให้ข้อมูลหลักใหญ่
 const PKEY='iwh-photos-v1';let PH={};try{PH=JSON.parse(localStorage.getItem(PKEY))||{}}catch(e){}
-const savePH=()=>{try{localStorage.setItem(PKEY,JSON.stringify(PH));return true}catch(e){toast('พื้นที่เก็บรูปเต็ม ลบรูปเก่าบางรูปก่อน');return false}};
+const localSavePH=()=>{try{localStorage.setItem(PKEY,JSON.stringify(PH));return true}catch(e){return false}};
+const savePH=()=>{const ok=localSavePH();cloudDirty();if(ok||CL.staff)return true;toast('พื้นที่เก็บรูปเต็ม ลบรูปเก่าบางรูปก่อน');return false};
 async function shrink(file){const url=URL.createObjectURL(file);try{const img=new Image();img.src=url;await img.decode();
   const k=Math.min(1,840/Math.max(img.naturalWidth,img.naturalHeight)),c=document.createElement('canvas');c.width=Math.round(img.naturalWidth*k);c.height=Math.round(img.naturalHeight*k);
   c.getContext('2d').drawImage(img,0,0,c.width,c.height);return c.toDataURL('image/jpeg',.74)}finally{URL.revokeObjectURL(url)}}
@@ -870,6 +885,123 @@ function renderIngs(){
 function renderAll(){renderChips();renderResults();renderPlan();renderStock();renderIngs();
   $('#kMin').value=S.set.kMin;$('#kMax').value=S.set.kMax;$('#pMin').value=S.set.pMin;$('#pMax').value=S.set.pMax;$('#onlyOk').checked=!!S.set.onlyOk}
 
+// ---------- ฐานข้อมูลกลาง (Supabase) ----------
+// ทุกเครื่องเก็บสำเนาไว้ในเครื่อง (ใช้ได้แม้เน็ตหลุด) และส่ง/รับการแก้ไขกับฐานข้อมูลกลางแบบแยกหมวด
+// หมวดที่แชร์: วัตถุดิบ/ราคา สูตร สต๊อก ของถูก วันหมดอายุ แผนผลิต การตั้งค่า (ส่วนวัตถุดิบที่แตะเลือกในแท็บ 1 เป็นของแต่ละเครื่อง)
+// Project URL + anon public key ของร้าน: ใส่ที่นี่เพื่อให้ทุกเครื่องเชื่อมได้เลย หรือกรอกในหน้าต่าง "ฐานข้อมูลกลาง" ทีละเครื่อง
+// (anon key ออกแบบมาให้อยู่ฝั่งเว็บได้ สิทธิ์จริงคุมด้วย RLS + ตาราง staff · ห้ามใส่ service_role key)
+const CLOUD_DEFAULT={url:'',key:''};
+var CL={sb:null,ch:null,user:null,staff:false,state:'local',err:'',synced:{},syncedPH:{},timer:null,busy:false,again:false,last:null,needRender:false};
+const SYNC_KEYS=['ings','recipes','hidden','stock','cheap','exp','plan','set','seen'];
+const CFG_KEY='iwh-cloud-cfg';
+const lsGet=k=>{try{return localStorage.getItem(k)}catch(e){return null}};
+const stab=v=>JSON.stringify(v,(k,x)=>x&&typeof x==='object'&&!Array.isArray(x)?Object.keys(x).sort().reduce((o,kk)=>(o[kk]=x[kk],o),{}):x);
+const cloudCfg=()=>{try{const c=JSON.parse(localStorage.getItem(CFG_KEY));if(c&&c.url&&c.key)return {...c,own:1}}catch(e){}return CLOUD_DEFAULT.url&&CLOUD_DEFAULT.key?CLOUD_DEFAULT:null};
+const CL_TXT={local:'เก็บในเครื่องนี้',connecting:'กำลังเชื่อมต่อ…',login:'ยังไม่ได้ล็อกอิน',denied:'บัญชีนี้ไม่มีสิทธิ์',synced:'ซิงก์แล้ว',saving:'กำลังบันทึก…',offline:'ออฟไลน์ · รอส่ง',error:'เชื่อมต่อไม่ได้'};
+const thErr=e=>{const m=(e&&(e.message||e.error_description))||String(e);
+  return /Invalid login/i.test(m)?'อีเมลหรือรหัสผ่านไม่ถูกต้อง':/Email not confirmed/i.test(m)?'อีเมลนี้ยังไม่ได้ยืนยัน (ใน Supabase ติ๊ก Auto Confirm ตอนสร้างผู้ใช้)':/Failed to fetch|NetworkError|โหลดไลบรารี/i.test(m)?'ต่ออินเทอร์เน็ตไม่ได้ หรือ Project URL ไม่ถูกต้อง':/is_staff|relation|does not exist|schema cache/i.test(m)?'ยังไม่ได้รันไฟล์ supabase/schema.sql ในโปรเจกต์':/Invalid API key|JWT/i.test(m)?'anon key ไม่ถูกต้อง':m};
+function loadLib(){return window.supabase?Promise.resolve():new Promise((ok,no)=>{const s=document.createElement('script');
+  s.src='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js';s.onload=ok;s.onerror=()=>no(new Error('โหลดไลบรารีไม่ได้'));document.head.appendChild(s)})}
+function setCloud(st,err){CL.state=st;CL.err=err||'';const b=$('#cloudBtn');b.className='cloudbtn '+st;b.innerHTML=`<i></i>${CL_TXT[st]}`;if($('#cdlg').open)renderCloudDlg()}
+async function cloudStart(){
+  const c=cloudCfg();if(!c){setCloud('local');return}
+  setCloud('connecting');
+  try{await loadLib();if(!CL.sb)CL.sb=window.supabase.createClient(c.url,c.key);
+    const {data:{session}}=await CL.sb.auth.getSession();
+    if(!session){CL.user=null;CL.staff=false;setCloud('login');return}
+    CL.user=session.user;
+    const {data:ok,error}=await CL.sb.rpc('is_staff');if(error)throw error;
+    if(!ok){CL.staff=false;setCloud('denied');return}
+    CL.staff=true;await cloudPull();cloudSubscribe();
+    if(!CL.busy&&!CL.timer)setCloud('synced');
+  }catch(e){console.warn(e);setCloud('error',thErr(e))}
+}
+async function cloudPull(){
+  const [a,b]=await Promise.all([CL.sb.from('kitchen_data').select('key,value'),CL.sb.from('menu_photos').select('name,data')]);
+  if(a.error)throw a.error;if(b.error)throw b.error;
+  CL.synced={};CL.syncedPH={};
+  if(!a.data.length){cloudDirty(true);toast('ฐานข้อมูลกลางยังว่าง ส่งข้อมูลจากเครื่องนี้ขึ้นไปเป็นข้อมูลตั้งต้น');return}
+  // ครั้งแรกที่เครื่องนี้เชื่อม: สำรองข้อมูลเดิมในเครื่องไว้ก่อนใช้ข้อมูลกลาง
+  if(!lsGet(KEY+'-before-cloud'))try{localStorage.setItem(KEY+'-before-cloud',JSON.stringify({...S,photos:PH}))}catch(e){}
+  for(const r of a.data)if(SYNC_KEYS.includes(r.key)){S[r.key]=r.value;CL.synced[r.key]=stab(r.value)}
+  PH={};for(const p of b.data){PH[p.name]=p.data;CL.syncedPH[p.name]=p.data}
+  migrate();localSave();localSavePH();
+  cloudDirty(true); // ส่งเฉพาะหมวดที่ฐานกลางยังไม่มี (ถ้ามี)
+  renderAll();
+}
+function cloudDirty(now){if(!CL||!CL.staff)return;if(CL.state!=='saving')setCloud('saving');clearTimeout(CL.timer);CL.timer=setTimeout(cloudPush,now?0:700)}
+async function cloudPush(){
+  CL.timer=null;if(!CL.staff)return;if(CL.busy){CL.again=true;return}
+  CL.busy=true;
+  try{
+    const rows=SYNC_KEYS.filter(k=>S[k]!==undefined).map(k=>[k,stab(S[k])]).filter(([k,j])=>j!==CL.synced[k]);
+    if(rows.length){const {error}=await CL.sb.from('kitchen_data').upsert(rows.map(([k])=>({key:k,value:S[k]})));if(error)throw error;for(const [k,j] of rows)CL.synced[k]=j}
+    for(const n of Object.keys(PH).filter(n=>PH[n]!==CL.syncedPH[n])){const d=PH[n];const {error}=await CL.sb.from('menu_photos').upsert({name:n,data:d});if(error)throw error;CL.syncedPH[n]=d}
+    const del=Object.keys(CL.syncedPH).filter(n=>!(n in PH));
+    if(del.length){const {error}=await CL.sb.from('menu_photos').delete().in('name',del);if(error)throw error;for(const n of del)delete CL.syncedPH[n]}
+    CL.last=new Date();CL.busy=false;
+    if(CL.again){CL.again=false;return cloudPush()}
+    if(!CL.timer)setCloud('synced');
+  }catch(e){console.warn(e);CL.busy=false;CL.again=false;setCloud(navigator.onLine?'error':'offline',thErr(e));clearTimeout(CL.timer);CL.timer=setTimeout(cloudPush,15000)}
+}
+function remoteRender(){const a=document.activeElement;
+  if(a&&/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)&&a.closest('main')&&!a.closest('dialog')){CL.needRender=true;return} // กำลังพิมพ์อยู่ รอให้พิมพ์เสร็จก่อนค่อยวาดใหม่
+  renderAll()}
+document.addEventListener('focusout',()=>setTimeout(()=>{if(CL.needRender&&!/^(INPUT|SELECT|TEXTAREA)$/.test((document.activeElement||{}).tagName||'')){CL.needRender=false;renderAll()}},50));
+function cloudSubscribe(){
+  if(CL.ch)return;
+  CL.ch=CL.sb.channel('kitchen')
+    .on('postgres_changes',{event:'*',schema:'public',table:'kitchen_data'},p=>{const r=p.new;if(!r||!SYNC_KEYS.includes(r.key))return;
+      const j=stab(r.value);if(j===CL.synced[r.key])return;CL.synced[r.key]=j;S[r.key]=r.value;localSave();CL.last=new Date();remoteRender()})
+    .on('postgres_changes',{event:'*',schema:'public',table:'menu_photos'},p=>{
+      if(p.eventType==='DELETE'){const n=p.old&&p.old.name;if(n&&n in PH){delete PH[n];delete CL.syncedPH[n];localSavePH();remoteRender()}return}
+      const r=p.new;if(!r||PH[r.name]===r.data)return;PH[r.name]=r.data;CL.syncedPH[r.name]=r.data;localSavePH();remoteRender()})
+    .subscribe();
+}
+window.addEventListener('online',()=>{if(CL.staff)cloudDirty(true);else if(cloudCfg()&&CL.state==='error')cloudStart()});
+function renderCloudDlg(){
+  const c=cloudCfg(),st=CL.state,ago=CL.last?CL.last.toLocaleTimeString('th-TH',{hour:'2-digit',minute:'2-digit'}):'–';
+  const err=CL.err?`<p class="warn small">${esc(CL.err)}</p>`:'';
+  const hasBak=!!lsGet(KEY+'-before-cloud');
+  let h='';
+  if(!c){h=`<p>ตอนนี้ข้อมูลเก็บในเบราว์เซอร์ของเครื่องนี้เท่านั้น เชื่อมฐานข้อมูลกลางเพื่อให้พ่อครัว แอดมิน และคนซื้อของเห็นข้อมูลชุดเดียวกันทุกเครื่อง</p>${err}
+    <form data-act="cfg"><label>Project URL<input name="url" placeholder="https://xxxx.supabase.co" required inputmode="url" autocomplete="off"></label>
+    <label>anon public key<input name="key" placeholder="eyJhbGciOi…" required autocomplete="off"></label>
+    <p class="small mute">หาได้ที่ Supabase → Project Settings → API · ใช้ <b>anon public</b> เท่านั้น ห้ามใช้ service_role</p>
+    <button class="b">บันทึกและเชื่อมต่อ</button></form>`}
+  else if(st==='login'||(st==='error'&&!CL.user)){h=`${err}<form data-act="login"><label>อีเมลพนักงาน<input name="email" type="email" required autocomplete="username"></label>
+    <label>รหัสผ่าน<input name="pw" type="password" required autocomplete="current-password"></label><button class="b">เข้าสู่ระบบ</button></form>
+    <p class="small mute">ยังไม่มีบัญชี? ให้เจ้าของร้านเพิ่มอีเมลในตาราง staff และสร้างผู้ใช้ใน Supabase</p>`}
+  else if(st==='denied'){h=`<p class="warn">บัญชี <b>${esc(CL.user&&CL.user.email)}</b> ยังไม่ได้รับสิทธิ์</p><p class="small">ให้เจ้าของร้านเพิ่มอีเมลนี้ในตาราง <code>staff</code> (ดูไฟล์ supabase/schema.sql ข้อ 7) แล้วกดลองใหม่</p>
+    <div class="row"><button class="b" data-act="retry">ลองใหม่</button><button class="b2" data-act="logout">ออกจากระบบ</button></div>`}
+  else if(st==='connecting'){h='<p>กำลังเชื่อมต่อ…</p>'}
+  else{h=`<div class="cstat"><span class="mute">สถานะ</span><b>${CL_TXT[st]}</b><span class="mute">ผู้ใช้</span><span>${esc(CL.user&&CL.user.email||'–')}</span><span class="mute">ซิงก์ล่าสุด</span><span>${ago}</span></div>${err}
+    <p class="small mute">แก้ที่เครื่องไหน เครื่องอื่นเห็นทันที · ถ้าเน็ตหลุด แก้ต่อได้ ระบบส่งให้เองเมื่อเน็ตกลับมา · ถ้าสองคนแก้หมวดเดียวกันพร้อมกัน ระบบเก็บของคนที่บันทึกทีหลัง</p>
+    <div class="row"><button class="b2" data-act="pull">ดึงข้อมูลล่าสุด</button><button class="b2" data-act="logout">ออกจากระบบ</button></div>`}
+  if(c&&c.own)h+=`<hr><p class="small mute">เชื่อมกับ ${esc(c.url)} <button class="x" data-act="forget">เลิกเชื่อมในเครื่องนี้</button></p>`;
+  if(hasBak)h+=`<p class="small"><button class="x" data-act="bak">ดาวน์โหลดข้อมูลเดิมของเครื่องนี้ (ก่อนเชื่อมฐานกลาง)</button></p>`;
+  $('#cBody').innerHTML=h;
+}
+$('#cloudBtn').onclick=()=>{renderCloudDlg();$('#cdlg').showModal()};
+$('#cClose').onclick=()=>$('#cdlg').close();
+$('#cBody').onsubmit=async e=>{e.preventDefault();const f=e.target,d=Object.fromEntries(new FormData(f)),btn=f.querySelector('button');btn.disabled=true;
+  try{
+    if(f.dataset.act==='cfg'){const url=d.url.trim().replace(/\/+$/,''),key=d.key.trim();
+      if(!/^https:\/\/[^\s/]+$/.test(url))throw new Error('Project URL ต้องขึ้นต้นด้วย https:// เช่น https://xxxx.supabase.co');
+      let pl='';try{pl=atob((key.split('.')[1]||'').replace(/-/g,'+').replace(/_/g,'/'))}catch(_){}
+      if(/service_role/.test(pl))throw new Error('นี่คือ service_role key ห้ามใช้บนเว็บ ใช้ anon public key แทน');
+      localStorage.setItem(CFG_KEY,JSON.stringify({url,key}));CL.sb=null;await cloudStart()}
+    if(f.dataset.act==='login'){await loadLib();const c=cloudCfg();if(!CL.sb)CL.sb=window.supabase.createClient(c.url,c.key);
+      const {error}=await CL.sb.auth.signInWithPassword({email:d.email.trim(),password:d.pw});if(error)throw error;await cloudStart();
+      if(CL.staff)toast('เข้าสู่ระบบแล้ว ข้อมูลซิงก์กับฐานกลาง')}
+  }catch(err){CL.err=thErr(err);renderCloudDlg()}finally{btn.disabled=false}};
+$('#cBody').onclick=async e=>{const a=e.target.closest('[data-act]');if(!a||a.tagName==='FORM')return;const act=a.dataset.act;
+  if(act==='retry')cloudStart();
+  if(act==='pull'){try{await cloudPull();setCloud('synced');toast('ดึงข้อมูลล่าสุดแล้ว')}catch(err){setCloud('error',thErr(err))}}
+  if(act==='logout'){if(CL.ch){CL.sb.removeChannel(CL.ch);CL.ch=null}await CL.sb.auth.signOut();CL.user=null;CL.staff=false;clearTimeout(CL.timer);setCloud('login')}
+  if(act==='forget')twice(a,'กดอีกครั้งเพื่อเลิกเชื่อม',async()=>{if(CL.sb){if(CL.ch)CL.sb.removeChannel(CL.ch);await CL.sb.auth.signOut()}localStorage.removeItem(CFG_KEY);Object.assign(CL,{sb:null,ch:null,user:null,staff:false});setCloud(cloudCfg()?'login':'local')});
+  if(act==='bak')download(`iwish-kitchen-ก่อนเชื่อมฐานกลาง-${today()}.json`,lsGet(KEY+'-before-cloud'),'application/json')};
+
 // ---------- events ----------
 $('#nav').onclick=e=>{const b=e.target.closest('button');if(!b)return;
   document.querySelectorAll('#nav button').forEach(x=>x.classList.toggle('on',x===b));
@@ -962,10 +1094,11 @@ $('#ingTbl').onclick=e=>{const b=e.target.closest('[data-idel]');if(b)twice(b,'�
 $('#addIng').onclick=()=>{S.ings.push({id:'i'+uid(),name:'วัตถุดิบใหม่',short:'ใหม่',cat:'veg',kcal:0,p:0,c:0,f:0,price:0,loss:0,alg:'',unit:'กก.',gpu:1000,min:0,max:200});save();renderIngs();toast('เพิ่มแถวท้ายตารางแล้ว')};
 $('#exportAll').onclick=()=>download(`iwish-kitchen-backup-${today()}.json`,JSON.stringify({...S,photos:PH},null,1),'application/json');
 $('#importAll').onchange=async e=>{try{const d=JSON.parse(await e.target.files[0].text());if(!d.ings)throw 0;
-  if(d.photos){PH=d.photos;savePH()}delete d.photos;S=d;save();renderAll();toast('นำเข้าข้อมูลแล้ว')}catch(_){toast('ไฟล์ไม่ถูกต้อง')}};
-$('#resetAll').onclick=e=>twice(e.target,'ลบข้อมูลทั้งหมด? กดอีกครั้ง',()=>{S=blank();save();PH={};savePH();renderAll();toast('รีเซ็ตแล้ว')});
+  if(d.photos){PH=d.photos;savePH()}delete d.photos;S=d;migrate();save();renderAll();toast(CL.staff?'นำเข้าแล้ว และส่งขึ้นฐานข้อมูลกลาง':'นำเข้าข้อมูลแล้ว')}catch(_){toast('ไฟล์ไม่ถูกต้อง')}};
+$('#resetAll').onclick=e=>twice(e.target,CL.staff?'ลบข้อมูลทุกเครื่อง? กดอีกครั้ง':'ลบข้อมูลทั้งหมด? กดอีกครั้ง',()=>{S=blank();migrate();save();PH={};savePH();renderAll();toast('รีเซ็ตแล้ว')});
 
 renderAll();
+cloudStart();
 }
 </script>
 </body>
