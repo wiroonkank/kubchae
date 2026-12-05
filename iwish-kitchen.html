@@ -152,6 +152,15 @@ dialog{border-radius:20px;box-shadow:0 30px 60px -20px #000a}
 .boxpic img,.boxbig img{display:block;width:100%;aspect-ratio:420/352;object-fit:cover}
 .nb{display:inline-grid;place-items:center;width:19px;height:19px;border-radius:50%;background:#fff;border:2px solid var(--g);color:var(--g);font:700 11px/1 "IBM Plex Sans Thai",sans-serif;font-style:normal;margin-right:4px;vertical-align:1px}
 .pkl{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:4px 12px;font-size:13px}
+.picks{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:8px;margin-top:12px;max-height:440px;overflow:auto;padding:2px}
+.pick{display:flex;align-items:center;gap:8px;border:1.5px solid var(--line);border-radius:12px;padding:4px 10px;background:var(--panel)}
+.pick.on{border-color:var(--g);background:var(--g2)}
+.pick button{flex:1;display:flex;gap:9px;align-items:flex-start;text-align:left;background:none;border:0;font:inherit;color:var(--ink);cursor:pointer;padding:6px 0;min-height:44px}
+.pick button small{display:block;color:var(--mute);font-size:12px}
+.pick input{width:72px}
+.ck{flex:none;width:22px;height:22px;margin-top:1px;border-radius:7px;border:2px solid var(--line);display:grid;place-items:center;color:#fff;font-weight:700;font-size:13px;background:var(--panel)}
+.pick.on .ck{background:var(--g);border-color:var(--g)}
+.catsum b{font-size:24px}
 .up{display:inline-flex;align-items:center;gap:6px;background:var(--g2);color:var(--g);border-radius:12px;padding:8px 14px;font-weight:500;cursor:pointer;min-height:40px}
 .menu.good::after{top:12px;right:12px;z-index:1}
 .dpic{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:18px;align-items:center;margin-bottom:14px}
@@ -226,7 +235,16 @@ footer img{width:28px;height:28px;border-radius:8px;vertical-align:middle;margin
 
 <section id="tab-plan">
   <h2>แผนผลิตประจำสัปดาห์</h2>
-  <p class="mute">ใส่จำนวนกล่องของแต่ละเมนู ระบบรวมวัตถุดิบ หักของที่มีในสต๊อก แล้วบอกว่าต้องซื้อเพิ่มเท่าไร (เผื่อส่วนที่ตัดแต่ง/สูญเสียแล้ว)</p>
+  <p class="mute">① แตะเลือกเมนูที่จะทำ ② ใส่จำนวนกล่อง ③ ระบบรวมวัตถุดิบ หักของในสต๊อก แล้วบอกว่าต้องซื้อกี่กิโล แยกเนื้อสัตว์ ผัก ผลไม้ (เผื่อส่วนที่ตัดแต่ง/ปอกทิ้งแล้ว)</p>
+  <div class="card noprint">
+    <div class="row" style="justify-content:space-between">
+      <h3 style="margin:0">① เลือกเมนูที่จะทำสัปดาห์นี้ <span class="small mute" id="pickCount"></span></h3>
+      <div class="row"><input id="pickQ" placeholder="ค้นหาเมนู…" style="width:170px"><label class="small">จำนวนกล่องเริ่มต้น <input type="number" id="defBoxes" min="1" style="width:80px"></label></div>
+    </div>
+    <p class="small mute" style="margin:6px 0 0">แตะชื่อเมนูเพื่อเลือก/ยกเลิก · แก้จำนวนกล่องในช่องตัวเลขได้เลย · เมนูที่ระบบคิดให้ในแท็บ 1 กด “+ ใส่แผน” แล้วจะมาอยู่ในรายการนี้ด้วย</p>
+    <div class="picks" id="picks"></div>
+  </div>
+  <h3>② แผนผลิต & จำนวนกล่อง</h3>
   <div class="stat" id="planStat"></div>
   <div class="card">
     <div class="scroll"><table class="stack" id="planTbl"></table></div>
@@ -236,7 +254,7 @@ footer img{width:28px;height:28px;border-radius:8px;vertical-align:middle;margin
     </div>
   </div>
   <div class="row" style="justify-content:space-between;margin-top:22px">
-    <h2>รายการวัตถุดิบที่ต้องซื้อ</h2>
+    <h2>③ รายการวัตถุดิบที่ต้องซื้อ</h2>
     <div class="row noprint">
       <button class="b2" id="copyList">คัดลอกส่ง LINE</button>
       <button class="b2" id="csvList">ดาวน์โหลด CSV</button>
@@ -245,6 +263,7 @@ footer img{width:28px;height:28px;border-radius:8px;vertical-align:middle;margin
       <button class="b2" id="consume">ผลิตเสร็จ → ตัดสต๊อก</button>
     </div>
   </div>
+  <div class="stat catsum" id="shopSum" style="margin-top:8px"></div>
   <div class="card" style="margin-top:8px"><div class="scroll"><table class="stack" id="shopTbl"></table></div></div>
   <p class="note">ค่าโภชนาการทั้งหมดเป็น <b>ประมาณการ ไม่ใช่ผลตรวจจริง</b> คำนวณจากน้ำหนักดิบ (ข้าว/เส้น = น้ำหนักแห้ง) อ้างอิง USDA FoodData Central และตารางคุณค่าทางโภชนาการอาหารไทย กรมอนามัย · ราคาตั้งต้นเป็นราคาสมมติ แก้ให้ตรงร้านที่ซื้อจริงในแท็บ 4 · เมนูใหม่ต้องให้ VICTORIA ตรวจต้นทุนก่อนเสนอ CEO</p>
 </section>
@@ -345,7 +364,19 @@ const RAW=[
 ['sesame','งาขาวคั่ว','งาขาว','sauce',573,17.7,23.4,49.7,200,0,'งา','กก.',1000,0,5],
 ['yog','กรีกโยเกิร์ตไขมันต่ำ','กรีกโยเกิร์ต','sauce',59,10,3.6,0.4,200,0,'นม','กก.',1000,0,50],
 ['honey','น้ำผึ้ง','น้ำผึ้ง','sauce',304,0.3,82,0,250,0,'','กก.',1000,0,10],
-['csugar','น้ำตาลมะพร้าว','น้ำตาลมะพร้าว','sauce',380,0,95,0,80,0,'','กก.',1000,0,8]
+['csugar','น้ำตาลมะพร้าว','น้ำตาลมะพร้าว','sauce',380,0,95,0,80,0,'','กก.',1000,0,8],
+// ผลไม้ (ราคา/กก. เป็นค่าสมมติ · % สูญเสีย = เปลือก/เมล็ด/แกน)
+['wmelon','แตงโม','แตงโม','fruit',30,0.6,7.6,0.2,20,40,'','กก.',1000,0,150],
+['papaya','มะละกอสุก','มะละกอ','fruit',43,0.5,10.8,0.3,25,30,'','กก.',1000,0,150],
+['pine','สับปะรด','สับปะรด','fruit',50,0.5,13.1,0.1,30,45,'','กก.',1000,0,150],
+['mango','มะม่วงสุก','มะม่วง','fruit',60,0.8,15,0.4,60,35,'','กก.',1000,0,150],
+['guava','ฝรั่ง','ฝรั่ง','fruit',68,2.6,14.3,1,40,10,'','กก.',1000,0,150],
+['dragon','แก้วมังกร','แก้วมังกร','fruit',60,1.2,13,0.1,50,30,'','กก.',1000,0,150],
+['apple','แอปเปิ้ล','แอปเปิ้ล','fruit',52,0.3,13.8,0.2,90,12,'','กก.',1000,0,150],
+['orange','ส้ม','ส้ม','fruit',47,0.9,11.8,0.1,60,30,'','กก.',1000,0,150],
+['banana','กล้วยหอม','กล้วยหอม','fruit',89,1.1,22.8,0.3,50,35,'','กก.',1000,0,150],
+['grape','องุ่น','องุ่น','fruit',69,0.7,18.1,0.2,120,5,'','กก.',1000,0,150],
+['melon','เมลอน','เมลอน','fruit',34,0.8,8.2,0.2,60,40,'','กก.',1000,0,150]
 ];
 const DEF_INGS=RAW.map(r=>({id:r[0],name:r[1],short:r[2],cat:r[3],kcal:r[4],p:r[5],c:r[6],f:r[7],price:r[8],loss:r[9],alg:r[10],unit:r[11],gpu:r[12],min:r[13],max:r[14]}));
 
@@ -374,7 +405,9 @@ const DEF_RECIPES=[
 ['r21','แซนด์วิชอกไก่โฮลวีต อะโวคาโด',[['chk',100],['bread',70],['lettuce',30],['tomato',30],['yog',20],['avo',30]]],
 ['r22','อกไก่ผัดฟักทองไข่ + ข้าวไรซ์เบอร์รี่',[['chk',100],['pumpkin',100],['egg',50],['rb',40],['garlic',4],['oyster',8],['oil',4]]],
 ['r23','ลาบอกไก่ + ข้าวไรซ์เบอร์รี่ + ผักสด',[['chk',120],['rb',45],['cabb',50],['lbean',30],['cucum',30],['lime',10],['fishs',8]]],
-['r24','เต้าหู้เทอริยากิ + ควินัว',[['tofu',150],['quinoa',40],['broc',60],['carrot',30],['teri',12],['sesame',2]]]
+['r24','เต้าหู้เทอริยากิ + ควินัว',[['tofu',150],['quinoa',40],['broc',60],['carrot',30],['teri',12],['sesame',2]]],
+['r25','ผลไม้รวมถ้วย (แตงโม มะละกอ สับปะรด)',[['wmelon',60],['papaya',60],['pine',50]]],
+['r26','ผลไม้รวมถ้วย (ฝรั่ง แก้วมังกร แอปเปิ้ล)',[['guava',50],['dragon',60],['apple',50]]]
 ].map(([id,name,items])=>({id,name,items,lib:1}));
 
 // สไตล์ปรุง สำหรับให้ระบบคิดเมนูใหม่ ({P} = โปรตีนหลัก)
@@ -400,6 +433,11 @@ const blank=()=>({ings:JSON.parse(JSON.stringify(DEF_INGS)),recipes:[],hidden:[]
 let S;
 try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
 if(!S||!S.ings)S=blank();
+// เพิ่มวัตถุดิบตั้งต้นที่มาใหม่ (เช่น ผลไม้) ให้ข้อมูลเดิม โดยไม่คืนชีพรายการที่ร้านลบเอง
+(()=>{const NEW=['wmelon','papaya','pine','mango','guava','dragon','apple','orange','banana','grape','melon'];
+  if(!S.seen)S.seen=DEF_INGS.map(i=>i.id).filter(id=>!NEW.includes(id));
+  for(const d of DEF_INGS)if(!S.seen.includes(d.id)){S.seen.push(d.id);if(!S.ings.some(i=>i.id===d.id))S.ings.push(JSON.parse(JSON.stringify(d)))}
+  if(!S.set.defBoxes)S.set.defBoxes=50})();
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 const $=s=>document.querySelector(s);
 // รูปจริงของเมนู (ผูกกับชื่อเมนู) เก็บแยก key เพื่อไม่ให้ข้อมูลหลักใหญ่
@@ -411,7 +449,7 @@ async function shrink(file){const url=URL.createObjectURL(file);try{const img=ne
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const ING=id=>S.ings.find(i=>i.id===id);
 const fmt=(n,d=0)=>Number(n).toLocaleString('th-TH',{maximumFractionDigits:d,minimumFractionDigits:d});
-const CAT={protein:'โปรตีน',carb:'คาร์บ/แป้ง',veg:'ผัก',sauce:'เครื่องปรุง/ไขมัน'};
+const CAT={protein:'โปรตีน',carb:'คาร์บ/แป้ง',veg:'ผัก',fruit:'ผลไม้',sauce:'เครื่องปรุง/ไขมัน'};
 const toast=m=>{const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove('on'),1800)};
 const allRecipes=()=>[...DEF_RECIPES.filter(r=>!S.hidden.includes(r.id)),...S.recipes];
 const stockG=id=>+S.stock[id]||0;
@@ -510,8 +548,10 @@ tofu:{t:'cube',c:'#f5e2a9'},egg:{t:'egg',c:'#fffaf0',c2:'#f6b62a'},ewhite:{t:'om
 broc:{t:'floret',c:'#47a047',c2:'#2c6e2e'},carrot:{t:'round',c:'#f8982f',c2:'#de7219'},cabb:{t:'strip',c:'#dbefb3',c2:'#bcdc8a'},kale:{t:'leaf',c:'#2f7d3d',c2:'#6cb366'},
 lbean:{t:'stick',c:'#56a63f'},bcorn:{t:'stick',c:'#f4d45e'},mush:{t:'mush',c:'#cdb796',c2:'#8f7a60'},bell:{t:'strip',c:'#e6462f',c2:'#f7c52d'},
 mglory:{t:'stick',c:'#40933a'},tomato:{t:'cherry',c:'#e9442f'},cucum:{t:'cucum',c:'#3f8f36',c2:'#e4f4c8'},lettuce:{t:'leaf',c:'#5bb34b',c2:'#a2dc7e'},
-onion:{t:'ringthin',c:'#f5e6f0',c2:'#b97aa9'},edam:{t:'dot',c:'#7fc046'},avo:{t:'avo',c:'#d3e48e',c2:'#55862b'},corn:{t:'dot',c:'#f8cf3a'}};
-const DEF_LOOK={protein:{t:'slice',c:'#dcb48a',c2:'#8a5a32'},carb:{t:'grain',c:'#d0ad7f'},veg:{t:'leaf',c:'#5ea64a',c2:'#a2dc7e'},sauce:{t:'dot',c:'#a0522d'}};
+onion:{t:'ringthin',c:'#f5e6f0',c2:'#b97aa9'},edam:{t:'dot',c:'#7fc046'},avo:{t:'avo',c:'#d3e48e',c2:'#55862b'},corn:{t:'dot',c:'#f8cf3a'},
+wmelon:{t:'cube',c:'#f0525a'},papaya:{t:'cube',c:'#f8933c'},pine:{t:'cube',c:'#f8d64a'},mango:{t:'cube',c:'#ffc23a'},melon:{t:'cube',c:'#bfe27f'},dragon:{t:'cube',c:'#f4f1f3'},
+guava:{t:'avo',c:'#f5f8e4',c2:'#7cbc45'},apple:{t:'avo',c:'#fbf1d6',c2:'#d8343a'},orange:{t:'round',c:'#fbab3e',c2:'#ec8a1c'},banana:{t:'round',c:'#f8eeb6',c2:'#ead67e'},grape:{t:'cherry',c:'#8e5bb0'}};
+const DEF_LOOK={fruit:{t:'cube',c:'#f6b64a'},protein:{t:'slice',c:'#dcb48a',c2:'#8a5a32'},carb:{t:'grain',c:'#d0ad7f'},veg:{t:'leaf',c:'#5ea64a',c2:'#a2dc7e'},sauce:{t:'dot',c:'#a0522d'}};
 const lookOf=id=>LOOK[id]||DEF_LOOK[(ING(id)||{}).cat]||DEF_LOOK.veg;
 const SZ={shrimp:36,ring:30,cube:30,floret:42,round:28,cucum:30,cherry:26,strip:36,leaf:42,stick:38,mush:32,ringthin:30,dot:12,avo:40,bread:62};
 const CUC_SEEDS=[0,1,2,3,4,5].map(k=>{const a=k*Math.PI/3;return `<ellipse cx="${(Math.cos(a)*.16).toFixed(2)}" cy="${(Math.sin(a)*.16).toFixed(2)}" rx=".06" ry=".035" transform="rotate(${k*60} ${(Math.cos(a)*.16).toFixed(2)} ${(Math.sin(a)*.16).toFixed(2)})" fill="#c4e19c"/>`}).join('');
@@ -586,7 +626,7 @@ function fillArea(x,y,w,h,id,g,rng,glaze){
   if(L.t==='egg'){const n=Math.max(1,Math.round(g/25)),per=Math.min(n,3),rows=Math.ceil(n/per),sz=Math.min(40,w/per*.9,h/rows*1.15);
     for(let k=0;k<n;k++){const cx=x+(k%per+.5)*w/per,cy=y+(Math.floor(k/per)+.5)*h/rows;s+=`<g transform="translate(${P1(cx)} ${P1(cy)}) rotate(${Math.round(rng()*30-15)}) scale(${P1(sz)})">${piece('egg',L.c,L.c2,0)}</g>`}
     return s}
-  const sz=SZ[L.t]||24,neat=['cube','bread'].includes(L.t)&&ING(id)?.cat!=='veg';
+  const sz=SZ[L.t]||24,neat=['cube','bread'].includes(L.t)&&!['veg','fruit'].includes(ING(id)?.cat);
   const sp=neat?sz*1.06:sz*.74;
   const cols=Math.max(1,Math.ceil(w/sp)),rows=Math.max(1,Math.ceil(h/sp));
   const pts=[];for(let j=0;j<rows;j++)for(let i=0;i<cols;i++)pts.push([x+(i+.5)*w/cols+(rng()-.5)*sp*.3,y+(j+.5)*h/rows+(rng()-.5)*sp*.3,neat?j*100+i:rng()]);
@@ -613,14 +653,14 @@ function compartment(x,y,w,h,list,rng,o,marks){
 }
 // ข้อมูลกล่อง: แยกช่อง + ลำดับเลขที่ใช้ในภาพและรายการ
 function boxParts(items){
-  const by={carb:[],protein:[],veg:[],sauce:[]};
+  const by={carb:[],protein:[],veg:[],fruit:[],sauce:[]};
   for(const [id,g] of items){const i=ING(id);if(!i||!(g>0))continue;(by[i.cat]||by.veg).push([id,g,cookW(id,g)])}
   const gs=ids=>items.filter(([i])=>ids.includes(i)).reduce((t,[,g])=>t+(+g||0),0),has=id=>gs([id])>0;
   let cup=null;
   if(has('yog'))cup={c:'#f8f4ec',c2:'#e3d9c4',name:'น้ำสลัดโยเกิร์ต',ids:['yog']};
   else if(has('fishs')&&has('csugar'))cup={c:'#8b3a1e',c2:'#b4552f',name:'น้ำจิ้มแจ่ว',ids:['fishs','csugar','lime'],chili:1};
   else if(gs(['teri'])>=12&&!by.protein.length)cup={c:'#5a2a10',c2:'#7a3e14',name:'ซอสเทอริยากิ',ids:['teri']};
-  const order=[...by.carb,...by.protein,...by.veg].map(a=>a[0]),num={};order.forEach((id,k)=>num[id]=k+1);
+  const order=[...by.carb,...by.protein,...by.veg,...by.fruit].map(a=>a[0]),num={};order.forEach((id,k)=>num[id]=k+1);
   if(cup)cup.n=order.length+1;
   return {by,gs,has,cup,num};
 }
@@ -633,10 +673,10 @@ function boxSVG(items,key,label){
   const pOpt={glaze,basil:has('basil'),sesame:has('sesame'),garlic:gs(['garlic'])>=5&&!has('basil'),bed:has('curry')?'#9aae52':null};
   const vOpt={lime:gs(['lime'])>=8&&!(cup&&cup.chili)};
   const X=46,Y=44,W=274,H=244,G=10,comps=[];
-  const top=[...(by.veg.length?[[by.veg,vOpt]]:[]),...(by.carb.length?[[by.carb,{}]]:[])];
-  const row=(x,y,w,h)=>{if(top.length===1)comps.push([x,y,w,h,...top[0]]);
-    else if(top.length===2){const lw=(w-G)*cl(vol(top[0][0])/(vol(top[0][0])+vol(top[1][0])),.4,.6);
-      comps.push([x,y,lw,h,...top[0]],[x+lw+G,y,w-lw-G,h,...top[1]])}};
+  const top=[...(by.veg.length?[[by.veg,vOpt]]:[]),...(by.carb.length?[[by.carb,{}]]:[]),...(by.fruit.length?[[by.fruit,{}]]:[])];
+  const row=(x,y,w,h)=>{const n=top.length,tv=top.reduce((t,p)=>t+vol(p[0]),0)||1,mn=n===2?.4:.26;
+    let f=top.map(p=>Math.max(mn,vol(p[0])/tv));const fs=f.reduce((a,b)=>a+b,0);f=f.map(v=>v/fs);
+    let xx=x;const aw=w-G*(n-1);top.forEach((p,k)=>{const ww=aw*f[k];comps.push([xx,y,ww,h,...p]);xx+=ww+G})};
   if(by.protein.length&&top.length){const tv=top.reduce((t,p)=>t+vol(p[0]),0),th=(H-G)*cl(tv/(tv+vol(by.protein)),.42,.6);
     row(X,Y,W,th);comps.push([X,Y+th+G,W,H-th-G,by.protein,pOpt])}
   else if(by.protein.length)comps.push([X,Y,W,H,by.protein,pOpt]);
@@ -659,7 +699,7 @@ function boxSVG(items,key,label){
   <path d="M384 22h9l-2 306h-5z" fill="#6e2f23"/><path d="M386 26h2.4l-.8 298h-1z" fill="#9b4b39"/></svg>`;
 }
 function packList(items){
-  const B=boxParts(items),names={carb:'ช่องข้าว/แป้ง',protein:'ช่องโปรตีน',veg:'ช่องผัก'};
+  const B=boxParts(items),names={carb:'ช่องข้าว/แป้ง',protein:'ช่องโปรตีน',veg:'ช่องผัก',fruit:'ช่องผลไม้'};
   let tot=0;
   const rows=Object.keys(names).filter(k=>B.by[k].length).map(k=>{
     const sum=B.by[k].reduce((t,a)=>t+a[2],0);tot+=sum;
@@ -752,7 +792,24 @@ function shopping(){
     .sort((a,b)=>Object.keys(CAT).indexOf(a.i.cat)-Object.keys(CAT).indexOf(b.i.cat)||b.gross-a.gross);
 }
 function qtyTxt(i,g){return i.unit==='กก.'?fmt(g/1000,g<1000?2:1)+' กก.':fmt(g/i.gpu)+' '+i.unit}
+// สรุปยอดซื้อแยกหมวด: กิโลรวม + หน่วยอื่น (เช่น ไข่ ฟอง) + เงิน
+function catSum(list){const o={};
+  for(const r of list){if(!(r.qty>0))continue;const c=o[r.i.cat]||(o[r.i.cat]={kg:0,other:{},cost:0});
+    if(r.i.unit==='กก.')c.kg+=r.qty;else c.other[r.i.unit]=(c.other[r.i.unit]||0)+r.qty;c.cost+=r.cost}
+  return Object.keys(CAT).filter(k=>o[k]).map(k=>({k,...o[k],txt:[o[k].kg?fmt(o[k].kg,1)+' กก.':'',...Object.entries(o[k].other).map(([u,q])=>fmt(q)+' '+u)].filter(Boolean).join(' + ')}))}
+function pickList(){const L=allRecipes().map(r=>({name:r.name,items:r.items}));
+  for(const p of S.plan)if(!L.some(m=>m.name===p.name))L.push({name:p.name,items:p.items});return L}
+function renderPicks(){
+  const q=$('#pickQ').value.trim(),L=pickList();window._picks=L;
+  $('#defBoxes').value=S.set.defBoxes||50;
+  const chosen=new Set(S.plan.map(p=>p.name));
+  $('#pickCount').textContent=`(เลือกแล้ว ${chosen.size} เมนู)`;
+  $('#picks').innerHTML=L.map((m,k)=>{if(q&&!m.name.includes(q))return '';const ps=S.plan.filter(p=>p.name===m.name),on=ps.length>0,n=nutr(m.items);
+    return `<div class="pick ${on?'on':''}"><button data-pk="${k}" aria-pressed="${on}"><span class="ck">${on?'✓':''}</span><span>${esc(m.name)}<small>${fmt(n.kcal)} kcal · P ${fmt(n.p)} g · ~${fmt(n.cost)} ฿</small></span></button>
+    <input type="number" min="0" step="1" inputmode="numeric" data-pkb="${k}" value="${on?ps.reduce((t,p)=>t+(+p.boxes||0),0):''}" placeholder="${S.set.defBoxes||50}" aria-label="จำนวนกล่อง ${esc(m.name)}" ${ps.length>1?'disabled title="เมนูนี้แยกหลายวันในแผน แก้จำนวนในตารางด้านล่าง"':''}><span class="small">กล่อง</span></div>`}).join('')||'<p class="mute">ไม่พบเมนู</p>';
+}
 function renderPlan(){
+  renderPicks();
   const tot=S.plan.reduce((a,p)=>a+(+p.boxes||0),0);
   let kc=0,pr=0,food=0;
   const rows=S.plan.map(p=>{const n=nutr(p.items);kc+=n.kcal*p.boxes;pr+=n.p*p.boxes;food+=n.cost*p.boxes;
@@ -778,6 +835,9 @@ function renderPlan(){
   $('#shopTbl').innerHTML=list.length?`<thead><tr><th>วัตถุดิบ</th><th class="n">ใช้ปรุงจริง</th><th class="n">รวมเผื่อแล้ว</th><th class="n">มีในสต๊อก</th><th class="n">ต้องซื้อ</th><th class="n">฿ ประมาณ</th></tr></thead><tbody>${h}</tbody><tfoot><tr><td colspan="5">รวมค่าใช้จ่ายซื้อเพิ่ม</td><td class="n">${fmt(buy)} ฿</td></tr></tfoot>`
     :'<tbody><tr><td class="mute">ยังไม่มีรายการ</td></tr></tbody>';
   $('#sellPrice').value=S.set.sell||'';
+  const cs=catSum(list);
+  $('#shopSum').innerHTML=cs.length?cs.map(c=>`<div><span class="mute small">${CAT[c.k]} ต้องซื้อ</span><b>${c.txt}</b><span class="small">~${fmt(c.cost)} ฿</span></div>`).join('')
+    :(S.plan.length?'<div><span class="mute small">สรุป</span><b>ของในสต๊อกพอแล้ว</b></div>':'');
 }
 
 // ---------- render: สต๊อก ----------
@@ -843,7 +903,7 @@ $('#dTbl').oninput=e=>{const k=e.target.dataset.g;if(k==null)return;D.items[k][1
   const pos=e.target.selectionStart;renderDlg();const inp=$(`#dTbl [data-g="${k}"]`);inp.focus();try{inp.setSelectionRange(pos,pos)}catch(_){}};
 $('#dTbl').onclick=e=>{const r=e.target.closest('[data-rm]');if(r){D.items.splice(+r.dataset.rm,1);renderDlg()}};
 $('#dAdd').onclick=()=>{const id=$('#dAddSel').value;const i=ING(id);if(D.items.some(x=>x[0]===id))return toast('มีวัตถุดิบนี้แล้ว');
-  D.items.push([id,i.cat==='protein'?100:i.cat==='carb'?45:i.cat==='veg'?50:5]);renderDlg()};
+  D.items.push([id,i.cat==='protein'?100:i.cat==='carb'?45:i.cat==='veg'?50:i.cat==='fruit'?80:5]);renderDlg()};
 $('#dPlan').onclick=()=>{keepPhoto();const b=+$('#dBoxes').value||0;const items=D.items.filter(x=>x[1]>0);
   if(D.ref.type==='plan'){const p=S.plan.find(p=>p.uid===D.ref.id);Object.assign(p,{name:D.name,items,boxes:b});save();toast('อัปเดตแผนแล้ว')}
   else addPlan({name:D.name,items},b);
@@ -864,9 +924,19 @@ $('#planTbl').onclick=e=>{const r=e.target.closest('[data-prm]'),o=e.target.clos
 let armed=null;const twice=(btn,msg,fn)=>{if(armed===btn){armed=null;fn();btn.textContent=btn.dataset.t0;return}
   armed=btn;btn.dataset.t0=btn.dataset.t0||btn.textContent;btn.textContent=msg;setTimeout(()=>{if(armed===btn){armed=null;btn.textContent=btn.dataset.t0}},3000)};
 $('#planClear').onclick=e=>twice(e.target,'กดอีกครั้งเพื่อยืนยัน',()=>{S.plan=[];save();renderPlan()});
+$('#pickQ').oninput=renderPicks;
+$('#defBoxes').onchange=e=>{S.set.defBoxes=Math.max(1,+e.target.value||50);save();renderPicks()};
+$('#picks').onclick=e=>{const b=e.target.closest('[data-pk]');if(!b)return;const m=_picks[b.dataset.pk];
+  if(S.plan.some(p=>p.name===m.name)){S.plan=S.plan.filter(p=>p.name!==m.name);save()}else addPlan(m,S.set.defBoxes||50);
+  renderPlan()};
+$('#picks').onchange=e=>{const k=e.target.dataset.pkb;if(k==null)return;const m=_picks[k],v=Math.max(0,Math.round(+e.target.value||0)),p=S.plan.find(p=>p.name===m.name);
+  if(v===0){if(p){S.plan=S.plan.filter(x=>x.name!==m.name);save()}}
+  else if(p){p.boxes=v;save()}else{addPlan(m,v)}
+  renderPlan()};
 $('#sellPrice').onchange=e=>{S.set.sell=e.target.value;save();renderPlan()};
 function listText(){const l=shopping().filter(r=>r.qty>0);let cat='',t=`รายการซื้อวัตถุดิบ I wish health (${S.plan.reduce((a,p)=>a+(+p.boxes||0),0)} กล่อง)\n`;
-  for(const r of l){if(r.i.cat!==cat){cat=r.i.cat;t+=`\n[${CAT[cat]}]\n`}t+=`- ${r.i.name} ${fmt(r.qty,r.i.unit==='กก.'?1:0)} ${r.i.unit} (~${fmt(r.cost)} ฿)\n`}
+  const cs=catSum(l);
+  for(const r of l){if(r.i.cat!==cat){cat=r.i.cat;const c=cs.find(x=>x.k===cat);t+=`\n[${CAT[cat]}] รวม ${c?c.txt:''}\n`}t+=`- ${r.i.name} ${fmt(r.qty,r.i.unit==='กก.'?1:0)} ${r.i.unit} (~${fmt(r.cost)} ฿)\n`}
   return t+`\nรวมประมาณ ${fmt(l.reduce((a,r)=>a+r.cost,0))} บาท`}
 $('#copyList').onclick=async()=>{try{await navigator.clipboard.writeText(listText());toast('คัดลอกแล้ว วางใน LINE ได้เลย')}catch(e){toast('คัดลอกไม่ได้ในเบราว์เซอร์นี้')}};
 function download(name,text,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['﻿'+text],{type}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
