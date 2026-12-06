@@ -59,6 +59,7 @@ begin
   insert into public.change_log(tbl, key, action, by_email) values (tg_table_name, k, lower(tg_op), new.updated_by);
   return new;
 end $$;
+revoke all on function public.touch_and_log() from public, anon, authenticated;   -- ใช้ผ่าน trigger เท่านั้น
 
 drop trigger if exists kitchen_data_touch on public.kitchen_data;
 create trigger kitchen_data_touch before insert or update on public.kitchen_data
