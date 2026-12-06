@@ -890,7 +890,7 @@ function renderAll(){renderChips();renderResults();renderPlan();renderStock();re
 // หมวดที่แชร์: วัตถุดิบ/ราคา สูตร สต๊อก ของถูก วันหมดอายุ แผนผลิต การตั้งค่า (ส่วนวัตถุดิบที่แตะเลือกในแท็บ 1 เป็นของแต่ละเครื่อง)
 // Project URL + anon public key ของร้าน: ใส่ที่นี่เพื่อให้ทุกเครื่องเชื่อมได้เลย หรือกรอกในหน้าต่าง "ฐานข้อมูลกลาง" ทีละเครื่อง
 // (anon key ออกแบบมาให้อยู่ฝั่งเว็บได้ สิทธิ์จริงคุมด้วย RLS + ตาราง staff · ห้ามใส่ service_role key)
-const CLOUD_DEFAULT={url:'',key:''};
+const CLOUD_DEFAULT={url:'https://lpturlwilvjhpfpszrsn.supabase.co',key:'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImxwdHVybHdpbHZqaHBmcHN6cnNuIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTI4NTg4ODMsImV4cCI6MjEwODQzNDg4M30.akDjt-XXvLjEfGb8mLDT-iY3yY1gZj7cRewRAaEeHC8'};
 var CL={sb:null,ch:null,user:null,staff:false,state:'local',err:'',synced:{},syncedPH:{},timer:null,busy:false,again:false,last:null,needRender:false};
 const SYNC_KEYS=['ings','recipes','hidden','stock','cheap','exp','plan','set','seen'];
 const CFG_KEY='iwh-cloud-cfg';
