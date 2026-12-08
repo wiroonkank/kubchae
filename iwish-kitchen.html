@@ -897,17 +897,23 @@ const CFG_KEY='iwh-cloud-cfg';
 const lsGet=k=>{try{return localStorage.getItem(k)}catch(e){return null}};
 const stab=v=>JSON.stringify(v,(k,x)=>x&&typeof x==='object'&&!Array.isArray(x)?Object.keys(x).sort().reduce((o,kk)=>(o[kk]=x[kk],o),{}):x);
 const cloudCfg=()=>{try{const c=JSON.parse(localStorage.getItem(CFG_KEY));if(c&&c.url&&c.key)return {...c,own:1}}catch(e){}return CLOUD_DEFAULT.url&&CLOUD_DEFAULT.key?CLOUD_DEFAULT:null};
-const CL_TXT={local:'เก็บในเครื่องนี้',connecting:'กำลังเชื่อมต่อ…',login:'ยังไม่ได้ล็อกอิน',denied:'บัญชีนี้ไม่มีสิทธิ์',synced:'ซิงก์แล้ว',saving:'กำลังบันทึก…',offline:'ออฟไลน์ · รอส่ง',error:'เชื่อมต่อไม่ได้'};
+const CL_TXT={local:'เก็บในเครื่องนี้',connecting:'กำลังเชื่อมต่อ…',login:'ยังไม่ได้ล็อกอิน',reset:'ตั้งรหัสผ่านใหม่',denied:'บัญชีนี้ไม่มีสิทธิ์',synced:'ซิงก์แล้ว',saving:'กำลังบันทึก…',offline:'ออฟไลน์ · รอส่ง',error:'เชื่อมต่อไม่ได้'};
 const thErr=e=>{const m=(e&&(e.message||e.error_description))||String(e);
-  return /Invalid login/i.test(m)?'อีเมลหรือรหัสผ่านไม่ถูกต้อง':/Email not confirmed/i.test(m)?'อีเมลนี้ยังไม่ได้ยืนยัน (ใน Supabase ติ๊ก Auto Confirm ตอนสร้างผู้ใช้)':/Failed to fetch|NetworkError|โหลดไลบรารี/i.test(m)?'ต่ออินเทอร์เน็ตไม่ได้ หรือ Project URL ไม่ถูกต้อง':/is_staff|relation|does not exist|schema cache/i.test(m)?'ยังไม่ได้รันไฟล์ supabase/schema.sql ในโปรเจกต์':/Invalid API key|JWT/i.test(m)?'anon key ไม่ถูกต้อง':m};
+  return /Invalid login/i.test(m)?'อีเมลหรือรหัสผ่านไม่ถูกต้อง':/Email not confirmed/i.test(m)?'อีเมลนี้ยังไม่ได้ยืนยัน (ใน Supabase ติ๊ก Auto Confirm ตอนสร้างผู้ใช้)':/Failed to fetch|NetworkError|โหลดไลบรารี/i.test(m)?'ต่ออินเทอร์เน็ตไม่ได้ หรือ Project URL ไม่ถูกต้อง':/is_staff|relation|does not exist|schema cache/i.test(m)?'ยังไม่ได้รันไฟล์ supabase/schema.sql ในโปรเจกต์':/Invalid API key|JWT/i.test(m)?'anon key ไม่ถูกต้อง':/rate limit|security purposes/i.test(m)?'ขอลิงก์ถี่เกินไป รอสักครู่แล้วลองใหม่':/should be different/i.test(m)?'รหัสใหม่ต้องไม่ซ้ำรหัสเดิม':/Password should be/i.test(m)?'รหัสผ่านสั้นหรือง่ายเกินไป':m};
 function loadLib(){return window.supabase?Promise.resolve():new Promise((ok,no)=>{const s=document.createElement('script');
   s.src='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js';s.onload=ok;s.onerror=()=>no(new Error('โหลดไลบรารีไม่ได้'));document.head.appendChild(s)})}
+// ลิงก์ตั้งรหัสผ่านใหม่จากอีเมล (#...type=recovery) ต้องจำไว้ก่อน supabase-js ล้าง URL
+CL.recovery=/type=recovery/.test(location.hash);
+async function sbClient(){await loadLib();if(!CL.sb){const c=cloudCfg();CL.sb=window.supabase.createClient(c.url,c.key);
+  CL.sb.auth.onAuthStateChange(ev=>{if(ev==='PASSWORD_RECOVERY'&&CL.state!=='reset'){CL.recovery=true;setCloud('reset');$('#cBody')&&(renderCloudDlg(),$('#cdlg').open||$('#cdlg').showModal())}})}
+  return CL.sb}
 function setCloud(st,err){CL.state=st;CL.err=err||'';const b=$('#cloudBtn');b.className='cloudbtn '+st;b.innerHTML=`<i></i>${CL_TXT[st]}`;if($('#cdlg').open)renderCloudDlg()}
 async function cloudStart(){
   const c=cloudCfg();if(!c){setCloud('local');return}
   setCloud('connecting');
-  try{await loadLib();if(!CL.sb)CL.sb=window.supabase.createClient(c.url,c.key);
+  try{await sbClient();
     const {data:{session}}=await CL.sb.auth.getSession();
+    if(session&&CL.recovery){CL.user=session.user;setCloud('reset');renderCloudDlg();$('#cdlg').open||$('#cdlg').showModal();return}
     if(!session){CL.user=null;CL.staff=false;setCloud('login');return}
     CL.user=session.user;
     const {data:ok,error}=await CL.sb.rpc('is_staff');if(error)throw error;
@@ -970,8 +976,13 @@ function renderCloudDlg(){
     <p class="small mute">หาได้ที่ Supabase → Project Settings → API · ใช้ <b>anon public</b> เท่านั้น ห้ามใช้ service_role</p>
     <button class="b">บันทึกและเชื่อมต่อ</button></form>`}
   else if(st==='login'||(st==='error'&&!CL.user)){h=`${err}<form data-act="login"><label>อีเมลพนักงาน<input name="email" type="email" required autocomplete="username"></label>
-    <label>รหัสผ่าน<input name="pw" type="password" required autocomplete="current-password"></label><button class="b">เข้าสู่ระบบ</button></form>
+    <label>รหัสผ่าน<input name="pw" type="password" required autocomplete="current-password"></label><div class="row"><button class="b">เข้าสู่ระบบ</button><button type="button" class="x" data-act="forgot">ลืมรหัสผ่าน / ตั้งรหัสครั้งแรก</button></div></form>${CL.msg?`<p class="small ok">${esc(CL.msg)}</p>`:''}
     <p class="small mute">ยังไม่มีบัญชี? ให้เจ้าของร้านเพิ่มอีเมลในตาราง staff และสร้างผู้ใช้ใน Supabase</p>`}
+  else if(st==='reset'){h=`<p>ตั้งรหัสผ่านใหม่สำหรับ <b>${esc(CL.user&&CL.user.email||'')}</b></p>${err}<form data-act="reset">
+    <input type="email" name="u" value="${esc(CL.user&&CL.user.email||'')}" autocomplete="username" hidden>
+    <label>รหัสผ่านใหม่ (อย่างน้อย 8 ตัว)<input name="pw" type="password" minlength="8" required autocomplete="new-password"></label>
+    <label>พิมพ์ซ้ำอีกครั้ง<input name="pw2" type="password" minlength="8" required autocomplete="new-password"></label>
+    <button class="b">บันทึกรหัสผ่านใหม่</button></form>`}
   else if(st==='denied'){h=`<p class="warn">บัญชี <b>${esc(CL.user&&CL.user.email)}</b> ยังไม่ได้รับสิทธิ์</p><p class="small">ให้เจ้าของร้านเพิ่มอีเมลนี้ในตาราง <code>staff</code> (ดูไฟล์ supabase/schema.sql ข้อ 7) แล้วกดลองใหม่</p>
     <div class="row"><button class="b" data-act="retry">ลองใหม่</button><button class="b2" data-act="logout">ออกจากระบบ</button></div>`}
   else if(st==='connecting'){h='<p>กำลังเชื่อมต่อ…</p>'}
@@ -991,12 +1002,21 @@ $('#cBody').onsubmit=async e=>{e.preventDefault();const f=e.target,d=Object.from
       let pl='';try{pl=atob((key.split('.')[1]||'').replace(/-/g,'+').replace(/_/g,'/'))}catch(_){}
       if(/service_role/.test(pl))throw new Error('นี่คือ service_role key ห้ามใช้บนเว็บ ใช้ anon public key แทน');
       localStorage.setItem(CFG_KEY,JSON.stringify({url,key}));CL.sb=null;await cloudStart()}
-    if(f.dataset.act==='login'){await loadLib();const c=cloudCfg();if(!CL.sb)CL.sb=window.supabase.createClient(c.url,c.key);
+    if(f.dataset.act==='reset'){if(d.pw!==d.pw2)throw new Error('รหัสผ่านสองช่องไม่ตรงกัน');
+      const {error}=await CL.sb.auth.updateUser({password:d.pw});if(error)throw error;
+      CL.recovery=false;CL.err='';history.replaceState(null,'',location.pathname+location.search);await cloudStart();
+      toast('ตั้งรหัสผ่านใหม่แล้ว');if(CL.staff)$('#cdlg').close()}
+    if(f.dataset.act==='login'){await sbClient();CL.msg='';
       const {error}=await CL.sb.auth.signInWithPassword({email:d.email.trim(),password:d.pw});if(error)throw error;await cloudStart();
       if(CL.staff)toast('เข้าสู่ระบบแล้ว ข้อมูลซิงก์กับฐานกลาง')}
   }catch(err){CL.err=thErr(err);renderCloudDlg()}finally{btn.disabled=false}};
 $('#cBody').onclick=async e=>{const a=e.target.closest('[data-act]');if(!a||a.tagName==='FORM')return;const act=a.dataset.act;
   if(act==='retry')cloudStart();
+  if(act==='forgot'){const em=($('#cBody input[name=email]')||{}).value||'';
+    if(!/^\S+@\S+\.\S+$/.test(em.trim())){CL.err='ใส่อีเมลก่อน แล้วกด "ลืมรหัสผ่าน" อีกครั้ง';CL.msg='';renderCloudDlg();return}
+    a.disabled=true;try{await sbClient();const {error}=await CL.sb.auth.resetPasswordForEmail(em.trim(),{redirectTo:location.origin+location.pathname});if(error)throw error;
+      CL.err='';CL.msg=`ส่งลิงก์ตั้งรหัสผ่านไปที่ ${em.trim()} แล้ว เปิดอีเมลแล้วกดลิงก์ จะกลับมาที่หน้านี้ให้ตั้งรหัสใหม่ (ดูในจดหมายขยะด้วย)`}
+    catch(err){CL.msg='';CL.err=thErr(err)}renderCloudDlg();const i=$('#cBody input[name=email]');if(i)i.value=em}
   if(act==='pull'){try{await cloudPull();setCloud('synced');toast('ดึงข้อมูลล่าสุดแล้ว')}catch(err){setCloud('error',thErr(err))}}
   if(act==='logout'){if(CL.ch){CL.sb.removeChannel(CL.ch);CL.ch=null}await CL.sb.auth.signOut();CL.user=null;CL.staff=false;clearTimeout(CL.timer);setCloud('login')}
   if(act==='forget')twice(a,'กดอีกครั้งเพื่อเลิกเชื่อม',async()=>{if(CL.sb){if(CL.ch)CL.sb.removeChannel(CL.ch);await CL.sb.auth.signOut()}localStorage.removeItem(CFG_KEY);Object.assign(CL,{sb:null,ch:null,user:null,staff:false});setCloud(cloudCfg()?'login':'local')});
