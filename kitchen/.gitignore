@@ -1,0 +1,13 @@
+.local/
+generated/
+.env
+node_modules/
+access-private.txt
+dist/
+.env.*
+!.env.example
+deployment.json
+*.sqlite
+*.sqlite-*
+*.db
+preview-*.jpg

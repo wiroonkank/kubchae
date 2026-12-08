@@ -1,0 +1,14 @@
+import './build.mjs';
+import {mkdir,readFile,writeFile} from 'node:fs/promises';
+const root=new URL('../',import.meta.url);
+await mkdir(new URL('dist/',root),{recursive:true});
+const assets=(await readFile(new URL('generated/assets.mjs',root),'utf8')).replace('export default ','const assets = ');
+const data=(await readFile(new URL('src/data.mjs',root),'utf8')).replaceAll('export const ','const ');
+const domain=(await readFile(new URL('src/domain.mjs',root),'utf8')).replaceAll('export const ','const ').replaceAll('export class ','class ').replaceAll('export function ','function ');
+const worker=(await readFile(new URL('src/worker.mjs',root),'utf8')).replace(/^import .*;\r?\n/gm,'');
+const importer=(await readFile(new URL('src/recipe-import.mjs',root),'utf8')).replace(/^import .*;\r?\n/gm,'').replaceAll('export function ','function ');
+await writeFile(new URL('dist/worker.mjs',root),[assets,data,domain,importer,worker].join('\n'));
+const seed=(await import('../src/data.mjs')).ingredients;
+const schema=await readFile(new URL('schema.sql',root),'utf8');
+await writeFile(new URL('dist/init.sql',root),schema+'\n'+seed.map(i=>`INSERT OR IGNORE INTO ingredients(id,data) VALUES ('${i.id}','${JSON.stringify(i).replaceAll("'","''")}');`).join('\n'));
+console.log('Packaged dist/worker.mjs and dist/init.sql for Cloudflare.');

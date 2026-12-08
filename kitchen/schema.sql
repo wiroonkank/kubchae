@@ -1,0 +1,23 @@
+PRAGMA foreign_keys = ON;
+CREATE TABLE IF NOT EXISTS ingredients (
+ id TEXT PRIMARY KEY,
+ data TEXT NOT NULL CHECK(json_valid(data))
+);
+CREATE TABLE IF NOT EXISTS recipes (
+ id TEXT PRIMARY KEY,
+ data TEXT NOT NULL CHECK(json_valid(data)),
+ updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE TABLE IF NOT EXISTS plans (
+ id TEXT PRIMARY KEY,
+ day TEXT NOT NULL,
+ boxes INTEGER NOT NULL CHECK(boxes > 0 AND boxes <= 100000),
+ recipe TEXT NOT NULL CHECK(json_valid(recipe)),
+ created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS plans_day ON plans(day);
+CREATE TABLE IF NOT EXISTS throttle (
+ key TEXT PRIMARY KEY,
+ count INTEGER NOT NULL DEFAULT 0,
+ expires INTEGER NOT NULL
+);
